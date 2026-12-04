@@ -1,0 +1,128 @@
+@using BlazorTwUI.Models
+@using BlazorTwUI.Services
+@implements IDisposable
+@inject DynamicUiService Dynamic
+
+@* The person's appearance choices. It offers only what their roles allow, shows a locked setting with the role that set it,
+   and never claims a save that the server refused. All words come from AppearanceWords. *@
+<section aria-labelledby="appearance-heading" class="space-y-6" data-testid="appearance-picker">
+    <div>
+        <h2 id="appearance-heading" class="text-xl font-semibold">How it looks</h2>
+        <p class="text-sm text-slate-600 dark:text-slate-300">@Intro</p>
+    </div>
+
+    @if (Dynamic.LastError is not null)
+    {
+        <p role="alert" class="rounded-lg border border-red-300 bg-red-50 p-3 text-sm text-red-800 dark:border-red-700 dark:bg-red-950 dark:text-red-200">@Dynamic.LastError</p>
+    }
+    @if (Dynamic.LastProblems.Count > 0)
+    {
+        <ul role="alert" class="list-disc space-y-1 rounded-lg border border-red-300 bg-red-50 p-3 ps-8 text-sm text-red-800 dark:border-red-700 dark:bg-red-950 dark:text-red-200">
+            @foreach (var p in Dynamic.LastProblems)
+            {
+                <li>@p.Message</li>
+            }
+        </ul>
+    }
+
+    @foreach (var group in Groups)
+    {
+        <fieldset class="space-y-4">
+            <legend class="text-sm font-semibold uppercase tracking-wide text-slate-500 dark:text-slate-400">@group.Title</legend>
+            @foreach (var facet in group.Facets)
+            {
+                var offered = Dynamic.Effective.Offer(facet);
+                var locked = Dynamic.Effective.Locks.TryGetValue(facet, out var lk);
+                <div class="space-y-2" data-facet="@facet">
+                    <div class="flex flex-wrap items-baseline gap-2">
+                        <span id="lbl-@facet" class="font-medium">@AppearanceWords.Facet(facet)</span>
+                        @if (locked)
+                        {
+                            <span class="text-sm text-slate-600 dark:text-slate-300">Set by the @lk.Role role</span>
+                        }
+                    </div>
+                    <div role="radiogroup" aria-labelledby="lbl-@facet" class="flex flex-wrap gap-2">
+                        @if (facet == AppearanceFacet.Accent)
+                        {
+                            @foreach (var a in offered)
+                            {
+                                var current = a;
+                                <button type="button" role="radio" aria-checked="@(Draft.Get(facet) == current)" aria-label="@AppearanceWords.Value(facet, current)"
+                                        disabled="@locked" data-accent-swatch="@current" @onclick="() => Pick(facet, current)"
+                                        style="background:@AppearanceCatalog.AccentSwatches[current]" class="@SwatchClass(current)"></button>
+                            }
+                        }
+                        else
+                        {
+                            @foreach (var v in offered)
+                            {
+                                var value = v;
+                                <button type="button" role="radio" aria-checked="@(Draft.Get(facet) == value)" disabled="@locked" @onclick="() => Pick(facet, value)"
+                                        class="@ChoiceClass(Draft.Get(facet) == value)">@AppearanceWords.Value(facet, value)</button>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+        </fieldset>
+    }
+
+    <div class="flex flex-wrap gap-3">
+        <button type="button" @onclick="SaveAsync" disabled="@(!Changed)" class="rounded-lg bg-brand-600 px-4 py-2 font-medium text-white disabled:opacity-50">Save my choices</button>
+        <button type="button" @onclick="ResetAsync" class="rounded-lg border border-slate-300 px-4 py-2 font-medium dark:border-slate-600">Use the standard look</button>
+        @if (_saved)
+        {
+            <span role="status" class="self-center text-sm text-emerald-700 dark:text-emerald-300">@SavedText</span>
+        }
+    </div>
+</section>
+
+@code {
+    /// <summary>Words under the heading. A generated app says "saved to your account"; the kit demo only stores in the browser.</summary>
+    [Parameter] public string Intro { get; set; } = "Choose once. It is remembered and used everywhere until you change it.";
+    [Parameter] public string SavedText { get; set; } = "Saved.";
+    private AppearanceChoice Draft { get; set; } = new();
+    private bool _saved;
+
+    private bool Changed => AppearanceCatalog.Facets.Any(f => Draft.Get(f) != Dynamic.Choice.Get(f));
+
+    private sealed record Group(string Title, AppearanceFacet[] Facets);
+
+    private static readonly Group[] Groups =
+    [
+        new("Design", [AppearanceFacet.Look, AppearanceFacet.Layout]),
+        new("Colours", [AppearanceFacet.Mode, AppearanceFacet.Accent, AppearanceFacet.Contrast]),
+        new("Comfort", [AppearanceFacet.TextScale, AppearanceFacet.Density, AppearanceFacet.Direction, AppearanceFacet.Motion])
+    ];
+
+    protected override async Task OnInitializedAsync()
+    {
+        Dynamic.OnChange += Refresh;
+        await Dynamic.InitializeAsync();
+        Draft = Dynamic.Choice.Clone();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+
+    private void Pick(AppearanceFacet facet, string value) { Draft.Set(facet, value); _saved = false; }
+
+    private async Task SaveAsync()
+    {
+        _saved = await Dynamic.SaveAsync(Draft.Clone());
+        if (!_saved) Draft = Dynamic.Choice.Clone();
+    }
+
+    private async Task ResetAsync()
+    {
+        _saved = await Dynamic.ResetAsync();
+        Draft = Dynamic.Choice.Clone();
+    }
+
+    private static string ChoiceClass(bool on) => "rounded-lg border px-3 py-2 text-sm font-medium disabled:opacity-60 " +
+        (on ? "border-brand-600 bg-brand-50 text-brand-900 dark:bg-brand-950 dark:text-brand-100" : "border-slate-300 dark:border-slate-600");
+
+    private string SwatchClass(string accent) =>
+        "h-8 w-8 rounded-full border-2 disabled:opacity-60 " + (Draft.Accent == accent ? "border-slate-900 dark:border-white" : "border-transparent");
+
+    public void Dispose() => Dynamic.OnChange -= Refresh;
+}

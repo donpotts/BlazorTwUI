@@ -7,6 +7,23 @@
     <title>BlazorTwUI — Mobile-First Component System</title>
     <base href="/" />
 
+    <!-- Dynamic UI first paint: apply the cached appearance before anything draws -->
+    <script>
+        (function () {
+            try {
+                var c = JSON.parse(localStorage.getItem('btui-dynamic-ui') || 'null');
+                if (!c) return;
+                var r = document.documentElement, ok = function (v, l, d) { return l.indexOf(String(v)) >= 0 ? String(v) : d; };
+                r.setAttribute('data-look', ok(c.look, ['twui', 'fluent', 'material', 'glass'], 'twui'));
+                r.setAttribute('data-density', ok(c.density, ['compact', 'comfortable', 'spacious'], 'comfortable'));
+                r.setAttribute('data-layout', ok(c.layout, ['sidebar', 'top', 'dock'], 'sidebar'));
+                r.setAttribute('data-motion', ok(c.motion, ['system', 'reduced', 'full'], 'system'));
+                r.setAttribute('dir', ok(c.direction, ['ltr', 'rtl'], 'ltr'));
+                r.style.setProperty('--btui-text-scale', ok(c.textScale, ['0.85', '0.9', '1', '1.1', '1.2', '1.35'], '1'));
+            } catch (e) { }
+        })();
+    </script>
+
     <!-- Prevent Flash of Unstyled Content (FOUC) on initial load -->
     <script>
         (function () {
@@ -61,6 +78,7 @@
     <meta name="theme-color" content="#4f46e5" />
     <link rel="stylesheet" href="lib/gridstack/dist/gridstack.min.css" />
     <link rel="stylesheet" href="css/app.min.css" />
+    <link rel="stylesheet" href="css/dynamic-ui.css" />
     <link rel="stylesheet" href="BlazorTwUI.styles.css" />
     <script>
         window.seekHyperframes = function(seconds) {
@@ -90,6 +108,7 @@
     <script src="js/sound_fx.js"></script>
     <script src="js/pwa.js"></script>
     <script src="js/theme.js"></script>
+    <script src="js/dynamic-ui.js"></script>
     <script src="js/wheel.js"></script>
     <script src="js/media_recorder.js"></script>
     <script src="js/tw-agentkit.js"></script>

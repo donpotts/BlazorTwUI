@@ -1,0 +1,75 @@
+/* Dynamic UI looks. Plain CSS on top of the Tailwind build (link it AFTER app.min.css).
+   "twui" is the kit's own look and adds nothing. Each other look changes shape, depth and surface, never colour,
+   so the accent and light/dark choices keep working on every look. Text size, spacing, direction and motion apply to all looks. */
+
+/* ---- text size: the whole page scales because Tailwind sizes are rem ---- */
+html { font-size: calc(16px * var(--btui-text-scale, 1)); }
+
+/* ---- spacing (density). Only the controls and table cells people read all day. ---- */
+html[data-density="compact"] td, html[data-density="compact"] th { padding-block: 0.25rem; }
+html[data-density="compact"] button, html[data-density="compact"] .btn { padding-block: 0.25rem; }
+html[data-density="compact"] input, html[data-density="compact"] select, html[data-density="compact"] textarea { padding-block: 0.25rem; }
+html[data-density="spacious"] td, html[data-density="spacious"] th { padding-block: 1rem; }
+html[data-density="spacious"] button, html[data-density="spacious"] .btn { padding-block: 0.75rem; }
+html[data-density="spacious"] input, html[data-density="spacious"] select, html[data-density="spacious"] textarea { padding-block: 0.75rem; }
+
+/* ---- Fluent look: soft, layered, small corners ---- */
+html[data-look="fluent"] .rounded-lg, html[data-look="fluent"] .rounded-xl, html[data-look="fluent"] .rounded-2xl,
+html[data-look="fluent"] .rounded-3xl, html[data-look="fluent"] button, html[data-look="fluent"] input,
+html[data-look="fluent"] select, html[data-look="fluent"] textarea { border-radius: 4px; }
+html[data-look="fluent"] .shadow-lg, html[data-look="fluent"] .shadow-xl, html[data-look="fluent"] .shadow-md {
+    box-shadow: 0 2px 4px rgba(0,0,0,.08), 0 8px 16px rgba(0,0,0,.10);
+}
+html[data-look="fluent"] header, html[data-look="fluent"] nav, html[data-look="fluent"] aside {
+    border-inline-end: 1px solid rgba(127,127,127,.18);
+}
+
+/* ---- Material look: pill buttons, large soft cards, tonal depth ---- */
+html[data-look="material"] button, html[data-look="material"] button[class*="rounded"], html[data-look="material"] .btn { border-radius: 9999px; }
+html[data-look="material"] .rounded-lg, html[data-look="material"] .rounded-xl { border-radius: 14px; }
+html[data-look="material"] .rounded-2xl, html[data-look="material"] .rounded-3xl { border-radius: 24px; }
+html[data-look="material"] input, html[data-look="material"] select, html[data-look="material"] textarea { border-radius: 12px; }
+html[data-look="material"] .shadow-lg, html[data-look="material"] .shadow-xl, html[data-look="material"] .shadow-md {
+    box-shadow: 0 1px 3px rgba(0,0,0,.14), 0 4px 8px 3px rgba(0,0,0,.08);
+}
+
+/* ---- Frosted glass look: floating translucent surfaces with blur ---- */
+html[data-look="glass"] header, html[data-look="glass"] nav, html[data-look="glass"] aside,
+html[data-look="glass"] dialog, html[data-look="glass"] .shadow-lg, html[data-look="glass"] .shadow-xl {
+    --tw-bg-opacity: 0.62;
+    -webkit-backdrop-filter: blur(22px) saturate(1.5);
+    backdrop-filter: blur(22px) saturate(1.5);
+    box-shadow: 0 8px 32px rgba(15,23,42,.14);
+}
+html[data-look="glass"] .rounded-lg, html[data-look="glass"] .rounded-xl { border-radius: 16px; }
+html[data-look="glass"] .rounded-2xl, html[data-look="glass"] .rounded-3xl { border-radius: 28px; }
+
+/* ---- bottom-bar layout (phones and people who prefer it) ---- */
+html[data-layout="dock"] nav[aria-label="Main"], html[data-layout="dock"] aside[aria-label="Main"] {
+    position: fixed; inset-inline: 0; inset-block-end: 0; inset-block-start: auto; width: 100%;
+    flex-direction: row; justify-content: space-around; z-index: 40;
+}
+
+/* ---- motion: "reduced" always; "system" follows the device; "full" ignores the device ---- */
+html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
+    animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
+    transition-duration: 0.001ms !important; scroll-behavior: auto !important;
+}
+@media (prefers-reduced-motion: reduce) {
+    html[data-motion="system"] *, html[data-motion="system"] *::before, html[data-motion="system"] *::after {
+        animation-duration: 0.001ms !important; animation-iteration-count: 1 !important;
+        transition-duration: 0.001ms !important; scroll-behavior: auto !important;
+    }
+}
+
+/* ---- reading direction ---- */
+html[dir="rtl"] { direction: rtl; }
+
+/* Glass needs something to blur: a soft wash from the accent colour sits behind the page. */
+html[data-look="glass"] body {
+    background-image:
+        radial-gradient(60rem 40rem at 10% -10%, rgb(var(--color-brand-300, 165 180 252) / .55), transparent 60%),
+        radial-gradient(50rem 36rem at 100% 0%, rgb(var(--color-brand-500, 99 102 241) / .30), transparent 55%);
+    background-attachment: fixed;
+}
+html[data-look="glass"] .min-h-screen { background-color: transparent; }

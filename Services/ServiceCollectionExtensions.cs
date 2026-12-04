@@ -12,6 +12,8 @@ public static class BlazorTwUIServiceExtensions
     public static IServiceCollection AddBlazorTwUI(this IServiceCollection services)
     {
         services.AddScoped<ThemeService>();
+        services.TryAddScoped<IAppearanceStore, BrowserAppearanceStore>();
+        services.AddScoped<DynamicUiService>();
         services.AddScoped<ToastService>();
         services.AddScoped<TwSoundService>();
         services.AddScoped<TwPwaService>();
