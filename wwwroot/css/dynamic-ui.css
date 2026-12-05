@@ -34,9 +34,9 @@ html[data-look="fluent"] input:focus, html[data-look="fluent"] select:focus { bo
 
 /* Material */
 html[data-look="material"] header.sticky { background: var(--dy-accent); color: var(--dy-accent-contrast); border-bottom: none; box-shadow: 0 3px 10px rgba(0,0,0,.22); }
-html[data-look="material"] header.sticky a, html[data-look="material"] header.sticky span { color: var(--dy-accent-contrast); }
-html[data-look="material"] header.sticky button { background: rgba(255,255,255,0.20); color: #ffffff; border-color: rgba(255,255,255,0.38); border-radius: 9999px; }
-html[data-look="material"] header.sticky button:hover { background: rgba(255,255,255,0.32); }
+html[data-look="material"] header.sticky a:not([data-testid$="-menu-panel"], [data-testid$="-menu-panel"] *), html[data-look="material"] header.sticky span:not([data-testid$="-menu-panel"], [data-testid$="-menu-panel"] *) { color: var(--dy-accent-contrast); }
+html[data-look="material"] header.sticky button:not([data-testid$="-menu-panel"], [data-testid$="-menu-panel"] *) { background: rgba(255,255,255,0.20); color: #ffffff; border-color: rgba(255,255,255,0.38); border-radius: 9999px; }
+html[data-look="material"] header.sticky button:not([data-testid$="-menu-panel"], [data-testid$="-menu-panel"] *):hover { background: rgba(255,255,255,0.32); }
 html[data-look="material"] aside { border-inline-end: none; border-start-end-radius: 16px; border-end-end-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.14); }
 html[data-look="material"] aside a { border-radius: 9999px; padding-inline: 16px; }
 html[data-look="material"] aside a[class*="bg-brand-50"] { background: color-mix(in srgb, var(--dy-accent) 20%, transparent); color: var(--dy-accent); }
@@ -55,8 +55,8 @@ html[data-look="glass"] aside a[class*="bg-brand-50"] { background: linear-gradi
 html[data-look="glass"] .rounded-lg, html[data-look="glass"] .rounded-xl { border-radius: 16px; }
 html[data-look="glass"] .rounded-2xl, html[data-look="glass"] .rounded-3xl { border-radius: 28px; }
 
-html[data-look="material"] header.sticky [class*="bg-slate-100"], html[data-look="material"] header.sticky [class*="bg-slate-200"] { background: rgba(255,255,255,0.20); }
-html[data-look="material"] header.sticky [class*="bg-white"] { background: rgba(255,255,255,0.90); color: var(--dy-accent); }
+html[data-look="material"] header.sticky [class*="bg-slate-100"]:not([data-testid$="-menu-panel"], [data-testid$="-menu-panel"] *), html[data-look="material"] header.sticky [class*="bg-slate-200"]:not([data-testid$="-menu-panel"], [data-testid$="-menu-panel"] *) { background: rgba(255,255,255,0.20); }
+html[data-look="material"] header.sticky [class*="bg-white"]:not([data-testid$="-menu-panel"], [data-testid$="-menu-panel"] *) { background: rgba(255,255,255,0.90); color: var(--dy-accent); }
 html[data-look="material"] header.sticky svg { color: inherit; }
 
 /* Anything that opens over the page (menus, dropdowns, dialogs, the recorder) is always solid: text must never sit on top of other text, in any design system. */
