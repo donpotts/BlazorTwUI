@@ -194,7 +194,14 @@
                                     {
                                         <button type="button" @onclick="e => HandleSort(col, e.ShiftKey)" title="Sort by @col.Title. Hold Shift to add a second sort." data-testid="grid-sort" data-col="@col.Title"
                                                 class="inline-flex items-center gap-1.5 uppercase font-bold rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
-                                            @if (col.HeaderTemplate is not null) { @col.HeaderTemplate } else { <span class="truncate">@col.Title</span> }
+                                            @if (col.HeaderTemplate is not null)
+                                            {
+                                                @col.HeaderTemplate
+                                            }
+                                            else
+                                            {
+                                                <span class="truncate">@col.Title</span>
+                                            }
                                             <span aria-hidden="true" class="text-xs shrink-0 @(isSorted ? "text-brand-700 dark:text-brand-400 font-bold" : "text-slate-500 dark:text-slate-500")">
                                                 @(isSorted ? (_sorts[sortIdx].Asc ? "▲" : "▼") : "↕")@(isSorted && multiSort ? (sortIdx + 1).ToString() : "")
                                             </span>
@@ -202,7 +209,14 @@
                                     }
                                     else
                                     {
-                                        @if (col.HeaderTemplate is not null) { @col.HeaderTemplate } else { <span class="truncate">@col.Title</span> }
+                                        @if (col.HeaderTemplate is not null)
+                                        {
+                                            @col.HeaderTemplate
+                                        }
+                                        else
+                                        {
+                                            <span class="truncate">@col.Title</span>
+                                        }
                                     }
                                 </div>
                             </th>
@@ -222,8 +236,14 @@
                     @if (ColumnFilteringOn && _showColumnFilters)
                     {
                         <tr class="bg-slate-100 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-800 font-normal normal-case" data-testid="grid-filter-row" aria-rowindex="@(virtualMode ? 2 : null)">
-                            @if (DetailTemplate is not null) { <th class="w-10"></th> }
-                            @if (Selectable) { <th class="w-10 px-4 py-2"></th> }
+                            @if (DetailTemplate is not null)
+                            {
+                                <th class="w-10"></th>
+                            }
+                            @if (Selectable)
+                            {
+                                <th class="w-10 px-4 py-2"></th>
+                            }
 
                             @foreach (var col in visible)
                             {
@@ -255,7 +275,10 @@
                                     }
                                 </th>
                             }
-                            @if (HasEditable) { <th></th> }
+                            @if (HasEditable)
+                            {
+                                <th></th>
+                            }
                         </tr>
                     }
                 </thead>
@@ -266,7 +289,10 @@
                         <tr>
                             <td colspan="@colCount" class="py-12 text-center text-slate-600 dark:text-slate-400" data-testid="grid-empty">
                                 <div class="flex flex-col items-center justify-center gap-2">
-                                    @if (EmptyArt is not null && (ServerData is null || _serverLoaded)) { @EmptyArt(EmptySearch) }
+                                    @if (EmptyArt is not null && (ServerData is null || _serverLoaded))
+                                    {
+                                        @EmptyArt(EmptySearch)
+                                    }
                                     <p>@EmptyMessage</p>
                                     @if (HasAnyActiveFilter)
                                     {
@@ -305,8 +331,14 @@
                                 var text = col.Summary == GridSummary.None ? (i == 0 && lead == 0 ? "Totals" : "") : SummaryText(col, view.Filtered);
                                 <td class="px-5 py-3 @GetAlignClass(col.Align)" data-testid="grid-summary" data-col="@col.Title">@text</td>
                             }
-                            @if (ActionsTemplate is not null) { <td class="@ActionsStickyClass"></td> }
-                            @if (HasEditable) { <td></td> }
+                            @if (ActionsTemplate is not null)
+                            {
+                                <td class="@ActionsStickyClass"></td>
+                            }
+                            @if (HasEditable)
+                            {
+                                <td></td>
+                            }
                         </tr>
                     </tfoot>
                 }
@@ -318,7 +350,10 @@
     @if (view.Page.Count == 0)
     {
         <div class="md:hidden p-8 text-center text-sm text-slate-600 dark:text-slate-400 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
-            @if (EmptyArt is not null && (ServerData is null || _serverLoaded)) { @EmptyArt(EmptySearch) }
+            @if (EmptyArt is not null && (ServerData is null || _serverLoaded))
+            {
+                @EmptyArt(EmptySearch)
+            }
             <p>@EmptyMessage</p>
             @if (HasAnyActiveFilter)
             {
@@ -545,7 +580,10 @@
                         {
                             var firstCol = visible[0];
                             <div class="font-bold text-sm text-slate-900 dark:text-white truncate">
-                                @if (firstCol.CellTemplate is not null) { @firstCol.CellTemplate(item) }
+                                @if (firstCol.CellTemplate is not null)
+                                {
+                                    @firstCol.CellTemplate(item)
+                                }
                                 else if (firstCol.Property is not null) { @firstCol.Property(item) }
                             </div>
                         }
@@ -556,7 +594,10 @@
                             <div class="min-w-0">
                                 <span class="text-slate-700 dark:text-slate-400 uppercase font-semibold text-xs block">@col.Title</span>
                                 <div class="text-slate-900 dark:text-slate-200 font-medium mt-0.5 break-words">
-                                    @if (col.CellTemplate is not null) { @col.CellTemplate(item) }
+                                    @if (col.CellTemplate is not null)
+                                    {
+                                        @col.CellTemplate(item)
+                                    }
                                     else if (col.Property is not null) { @col.Property(item) }
                                 </div>
                             </div>

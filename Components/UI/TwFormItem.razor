@@ -1,7 +1,11 @@
 @* A label, a control, a hint and an error, wired together for assistive tech. Give the control the id from FieldId (or set your own). *@
 <div class="@SpanClass flex @(LabelBeside ? "flex-col sm:flex-row sm:items-start sm:gap-4" : "flex-col") gap-1 @Class" data-testid="form-item">
     <label for="@FieldId" class="@(LabelBeside ? "sm:w-40 sm:pt-2 shrink-0" : "") text-sm font-semibold text-slate-900 dark:text-slate-100">
-        @Label@if (Required){<span class="text-red-700 dark:text-red-300" aria-hidden="true"> *</span><span class="sr-only"> (required)</span>}
+        @Label
+        @if (Required)
+        {
+            <span class="text-red-700 dark:text-red-300" aria-hidden="true"> *</span><span class="sr-only"> (required)</span>
+        }
     </label>
     <div class="flex-1 min-w-0">
         @ChildContent

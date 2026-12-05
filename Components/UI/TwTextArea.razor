@@ -2,7 +2,12 @@
 <div class="flex flex-col gap-1 @Class" data-testid="textarea">
     @if (!string.IsNullOrEmpty(Label))
     {
-        <label for="@_id" class="text-sm font-semibold text-slate-900 dark:text-slate-100">@Label@if (Required){<span class="text-red-700 dark:text-red-300" aria-hidden="true"> *</span>}</label>
+        <label for="@_id" class="text-sm font-semibold text-slate-900 dark:text-slate-100">@Label
+            @if (Required)
+            {
+                <span class="text-red-700 dark:text-red-300" aria-hidden="true"> *</span>
+            }
+        </label>
     }
     <textarea id="@_id" rows="@Rows" value="@Value" @oninput="OnInputAsync" placeholder="@Placeholder" maxlength="@(MaxLength > 0 ? MaxLength : null)"
               disabled="@Disabled" readonly="@ReadOnly" required="@Required" aria-invalid="@(HasError ? "true" : null)" aria-describedby="@Described"
