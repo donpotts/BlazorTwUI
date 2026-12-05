@@ -15,8 +15,8 @@ html[data-density="spacious"] input, html[data-density="spacious"] select, html[
 
 /* ---- The four design systems, written from My UI's own runtime stylesheet (MyUI.Runtime.Blazor/wwwroot/myui-runtime.css) ----
    TwUI: crisp precision. Microsoft Fluent: acrylic depth, small corners. Material: tonal, pill controls. Apple Glass: floating frosted surfaces. */
-html { --dy-accent: rgb(var(--color-brand-600, 79 70 229)); --dy-accent-contrast: #ffffff; --dy-glass: rgba(255,255,255,0.78); }
-html.dark { --dy-glass: rgba(15,23,42,0.62); }
+html { --dy-accent: rgb(var(--color-brand-600, 79 70 229)); --dy-accent-contrast: #ffffff; --dy-glass: rgba(255,255,255,0.90); --dy-solid: #ffffff; }
+html.dark { --dy-glass: rgba(15,23,42,0.88); --dy-solid: #0f172a; }
 
 /* TwUI */
 html[data-look="twui"] body > div > header, html[data-look="twui"] header.sticky { border-top: 3px solid var(--dy-accent); }
@@ -26,8 +26,8 @@ html[data-look="twui"] aside a[class*="bg-brand-50"] { background: var(--dy-acce
 html[data-look="fluent"] .rounded-lg, html[data-look="fluent"] .rounded-xl, html[data-look="fluent"] .rounded-2xl,
 html[data-look="fluent"] .rounded-3xl, html[data-look="fluent"] button, html[data-look="fluent"] input,
 html[data-look="fluent"] select, html[data-look="fluent"] textarea { border-radius: 4px; }
-html[data-look="fluent"] header.sticky { background: color-mix(in srgb, var(--color-surface, #ffffff) 84%, transparent); -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); box-shadow: none; }
-html[data-look="fluent"] aside { background: color-mix(in srgb, rgb(148 163 184) 14%, transparent); -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%); }
+html[data-look="fluent"] header.sticky { background: color-mix(in srgb, var(--dy-solid) 92%, transparent); -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); box-shadow: none; }
+html[data-look="fluent"] aside { background: color-mix(in srgb, var(--dy-solid) 90%, rgb(148 163 184)); -webkit-backdrop-filter: blur(20px) saturate(140%); backdrop-filter: blur(20px) saturate(140%); }
 html[data-look="fluent"] aside a { border-radius: 4px; padding-block: 8px; }
 html[data-look="fluent"] aside a[class*="bg-brand-50"] { border-inline-start: 3px solid var(--dy-accent); background: color-mix(in srgb, var(--dy-accent) 12%, transparent); color: inherit; }
 html[data-look="fluent"] input:focus, html[data-look="fluent"] select:focus { border-bottom: 2px solid var(--dy-accent); }
@@ -49,7 +49,7 @@ html[data-look="material"] .shadow-lg, html[data-look="material"] .shadow-xl, ht
 html[data-look="glass"] body { background-image: radial-gradient(circle at 12% 10%, rgba(0,122,255,0.14), transparent 40%), radial-gradient(circle at 88% 15%, rgba(88,86,214,0.14), transparent 36%); background-attachment: fixed; }
 html[data-look="glass"] header.sticky { top: 10px; margin: 10px 16px 0; border-radius: 14px; background: var(--dy-glass); border: 1px solid rgba(127,127,127,.25); -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); box-shadow: 0 2px 10px rgba(15,23,42,.06); }
 html[data-look="glass"] aside { margin: 14px 0 14px 16px; border-radius: 14px; border: 1px solid rgba(127,127,127,.25); background: var(--dy-glass); -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); box-shadow: 0 2px 10px rgba(15,23,42,.06); }
-html[data-look="glass"] dialog, html[data-look="glass"] .shadow-lg, html[data-look="glass"] .shadow-xl { background: var(--dy-glass); -webkit-backdrop-filter: blur(22px) saturate(150%); backdrop-filter: blur(22px) saturate(150%); box-shadow: 0 18px 42px rgba(15,23,42,.16); }
+html[data-look="glass"] .shadow-lg, html[data-look="glass"] .shadow-xl { box-shadow: 0 18px 42px rgba(15,23,42,.16); }
 html[data-look="glass"] aside a { border-radius: 12px; }
 html[data-look="glass"] aside a[class*="bg-brand-50"] { background: linear-gradient(135deg, var(--dy-accent), color-mix(in srgb, var(--dy-accent) 78%, #ffffff)); color: #ffffff; box-shadow: 0 6px 16px color-mix(in srgb, var(--dy-accent) 35%, transparent); }
 html[data-look="glass"] .rounded-lg, html[data-look="glass"] .rounded-xl { border-radius: 16px; }
@@ -58,6 +58,9 @@ html[data-look="glass"] .rounded-2xl, html[data-look="glass"] .rounded-3xl { bor
 html[data-look="material"] header.sticky [class*="bg-slate-100"], html[data-look="material"] header.sticky [class*="bg-slate-200"] { background: rgba(255,255,255,0.20); }
 html[data-look="material"] header.sticky [class*="bg-white"] { background: rgba(255,255,255,0.90); color: var(--dy-accent); }
 html[data-look="material"] header.sticky svg { color: inherit; }
+
+/* Anything that opens over the page (menus, dropdowns, dialogs, the recorder) is always solid: text must never sit on top of other text, in any design system. */
+[role="dialog"], [role="menu"], [role="listbox"], dialog, .shadow-xl, #modalCbtCoach .cbt-modal-card { background-color: var(--dy-solid) !important; opacity: 1 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* ---- bottom-bar layout (phones and people who prefer it) ---- */
 html[data-layout="dock"] nav[aria-label="Main"], html[data-layout="dock"] aside[aria-label="Main"] {
