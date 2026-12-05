@@ -17,7 +17,7 @@
                 </span>
                 @if (ShowTouchBadge)
                 {
-                <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
+                <span class="inline-flex items-center gap-1 text-xs font-semibold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                     <span>📱 iOS & Android Touch Drag Ready</span>
                 </span>
                 }
@@ -56,7 +56,7 @@
                     </div>
 
                     <!-- WIP Count -->
-                    <span class="text-[11px] font-mono px-2 py-0.5 rounded-full font-semibold @(isWipOver ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700")">
+                    <span class="text-xs font-mono px-2 py-0.5 rounded-full font-semibold @(isWipOver ? "bg-rose-100 text-rose-700 dark:bg-rose-950/60 dark:text-rose-400" : "bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-200/60 dark:border-slate-700")">
                         @column.Cards.Count @(column.WipLimit.HasValue ? $"/{column.WipLimit.Value}" : "")
                     </span>
                 </div>
@@ -76,7 +76,7 @@
                              draggable="true" 
                              class="btui-kanban-card rounded-xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 p-3.5 shadow-2xs hover:shadow-md hover:border-brand-500/40 transition-all space-y-2.5 group cursor-grab active:cursor-grabbing select-none">
                             <!-- Card Header: Drag Handle, Priority & ID -->
-                            <div class="flex items-center justify-between text-[11px]">
+                            <div class="flex items-center justify-between text-xs">
                                 <div class="flex items-center gap-1.5">
                                     <!-- 6-Dot Touch & Mouse Drag Handle -->
                                     <div class="btui-kanban-handle p-1 -ml-1 text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 cursor-grab active:cursor-grabbing touch-none select-none rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition"
@@ -91,12 +91,12 @@
                                         </svg>
                                     </div>
                                     @if (ShowPriority) {
-                                    <span class="px-2 py-0.5 rounded-md font-semibold text-[10px] uppercase tracking-wider @GetPriorityBadgeClass(card.Priority)">
+                                    <span class="px-2 py-0.5 rounded-md font-semibold text-xs uppercase tracking-wider @GetPriorityBadgeClass(card.Priority)">
                                         @card.Priority
                                     </span>
                                     }
                                 </div>
-                                <span class="text-slate-400 font-mono text-[10px]">#@card.Id.Substring(0, Math.Min(6, card.Id.Length))</span>
+                                <span class="text-slate-400 font-mono text-xs">#@card.Id.Substring(0, Math.Min(6, card.Id.Length))</span>
                             </div>
 
                             <!-- Title & Description -->
@@ -104,7 +104,7 @@
                                 <h5 class="text-xs font-bold text-slate-900 dark:text-white leading-tight">@card.Title</h5>
                                 @if (!string.IsNullOrEmpty(card.Description))
                                 {
-                                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">
+                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-1 line-clamp-2 leading-relaxed">
                                         @card.Description
                                     </p>
                                 }
@@ -114,7 +114,7 @@
                             @if (card.TotalChecklistItems > 0)
                             {
                                 <div class="space-y-1">
-                                    <div class="flex items-center justify-between text-[10px] font-mono text-slate-500">
+                                    <div class="flex items-center justify-between text-xs font-mono text-slate-500">
                                         <span>Subtasks</span>
                                         <span>@card.CompletedChecklistItems / @card.TotalChecklistItems</span>
                                     </div>
@@ -130,7 +130,7 @@
                                 <div class="flex flex-wrap gap-1">
                                     @foreach (var tag in card.Tags.Take(2))
                                     {
-                                        <span class="px-1.5 py-0.2 rounded text-[10px] font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
+                                        <span class="px-1.5 py-0.2 rounded text-xs font-mono bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-400">
                                             @tag
                                         </span>
                                     }
@@ -138,7 +138,7 @@
 
                                 @if (!string.IsNullOrEmpty(card.AssigneeInitials))
                                 {
-                                    <div class="w-6 h-6 rounded-full bg-brand-600 text-white text-[10px] font-bold flex items-center justify-center shadow-xs" title="@card.AssigneeName">
+                                    <div class="w-6 h-6 rounded-full bg-brand-600 text-white text-xs font-bold flex items-center justify-center shadow-xs" title="@card.AssigneeName">
                                         @card.AssigneeInitials
                                     </div>
                                 }
@@ -156,7 +156,7 @@
                                 
                                 <!-- Quick Lane Jump Dropdown for Touch Accessibility -->
                                 <select @onchange="(e) => HandleLaneSelect(card, e.Value?.ToString())" 
-                                        class="text-[10px] py-0.5 px-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 focus:outline-none">
+                                        class="text-xs py-0.5 px-1 rounded border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 text-slate-600 dark:text-slate-300 focus:outline-none">
                                     @foreach (var colOption in Columns)
                                     {
                                         <option value="@colOption.Id" selected="@(colOption.Id == column.Id)">
