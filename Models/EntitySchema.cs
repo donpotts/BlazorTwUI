@@ -85,6 +85,13 @@ public static class EntityRecord
             var t = Text(Get(related, key)).Trim();
             if (t.Length > 0) return t;
         }
+        // No conventional name: use the record's first text column, so a table whose label is called Terms, Notes or
+        // Reference still reads as words and never as "Untitled #1".
+        foreach (var prop in related)
+        {
+            if (string.Equals(prop.Key, "id", StringComparison.OrdinalIgnoreCase) || prop.Key.EndsWith("Id", StringComparison.Ordinal)) continue;
+            if (prop.Value is JsonValue jv && jv.TryGetValue<string>(out var s) && !string.IsNullOrWhiteSpace(s)) return s.Trim();
+        }
         return Fallback(Text(Get(related, "id")));
     }
 
