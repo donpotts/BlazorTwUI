@@ -60,7 +60,7 @@ html[data-look="material"] header.sticky [class*="bg-white"] { background: rgba(
 html[data-look="material"] header.sticky svg { color: inherit; }
 
 /* Anything that opens over the page (menus, dropdowns, dialogs, the recorder) is always solid: text must never sit on top of other text, in any design system. */
-[role="dialog"], [role="menu"], [role="listbox"], dialog, .shadow-xl, #modalCbtCoach .cbt-modal-card { background-color: var(--dy-solid) !important; opacity: 1 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
+[role="dialog"]:not(.fixed), [role="menu"], [role="listbox"], dialog, .shadow-xl, .shadow-2xl, #modalCbtCoach .cbt-modal-card { background-color: var(--dy-solid) !important; opacity: 1 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
 /* ---- bottom-bar layout (phones and people who prefer it) ---- */
 html[data-layout="dock"] nav[aria-label="Main"], html[data-layout="dock"] aside[aria-label="Main"] {
