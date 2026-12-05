@@ -68,7 +68,6 @@
     }
 
     <div class="flex flex-wrap gap-3">
-        <button type="button" @onclick="SaveAsync" disabled="@(!Changed)" class="rounded-lg bg-brand-600 px-4 py-2 font-medium text-white disabled:opacity-50">Save my choices</button>
         <button type="button" @onclick="ResetAsync" class="rounded-lg border border-slate-300 px-4 py-2 font-medium dark:border-slate-600">Use the standard look</button>
         @if (_saved)
         {
@@ -104,7 +103,13 @@
 
     private void Refresh() => InvokeAsync(StateHasChanged);
 
-    private void Pick(AppearanceFacet facet, string value) { Draft.Set(facet, value); _saved = false; }
+    /// <summary>A choice is applied and kept the moment it is made: there is no Save button to forget. A choice the server refuses puts the page back to the last good one.</summary>
+    private async Task Pick(AppearanceFacet facet, string value)
+    {
+        Draft.Set(facet, value);
+        _saved = false;
+        await SaveAsync();
+    }
 
     private async Task SaveAsync()
     {

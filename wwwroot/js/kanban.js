@@ -55,6 +55,45 @@ window.BlazorKanban = {
             window.addEventListener('pointercancel', onPointerCancel);
         }
 
+        // Edge auto-scroll: a stacked (phone) layout can have the target column off screen, so dragging near the top or
+        // bottom edge scrolls the page, and the column under the finger is worked out again.
+        let autoScrollTimer = null, lastX = 0, lastY = 0;
+        function highlightUnder(x, y) {
+            if (!activeGhost) return;
+            activeGhost.style.display = 'none';
+            const elUnder = document.elementFromPoint(x, y);
+            activeGhost.style.display = '';
+            const colUnder = elUnder ? elUnder.closest('[data-column-id]') : null;
+            if (colUnder) {
+                const colId = colUnder.getAttribute('data-column-id');
+                if (currentTargetColId !== colId) {
+                    clearAllColumnHighlights();
+                    currentTargetColId = colId;
+                    colUnder.classList.add('ring-2', 'ring-brand-500', 'bg-brand-50/50', 'dark:bg-brand-950/40', 'border-brand-500');
+                    if (navigator.vibrate) navigator.vibrate(8);
+                }
+            } else {
+                clearAllColumnHighlights();
+                currentTargetColId = null;
+            }
+        }
+        function startAutoScroll() {
+            if (autoScrollTimer) return;
+            autoScrollTimer = setInterval(() => {
+                const edge = 90, max = 18;
+                let dy = 0;
+                if (lastY < edge) dy = -Math.ceil(max * (edge - lastY) / edge);
+                else if (lastY > window.innerHeight - edge) dy = Math.ceil(max * (lastY - (window.innerHeight - edge)) / edge);
+                if (dy !== 0) {
+                    window.scrollBy(0, dy);
+                    highlightUnder(lastX, lastY);
+                }
+            }, 16);
+        }
+        function stopAutoScroll() {
+            if (autoScrollTimer) { clearInterval(autoScrollTimer); autoScrollTimer = null; }
+        }
+
         function onPointerMove(e) {
             if (!draggedCard) return;
 
@@ -83,6 +122,8 @@ window.BlazorKanban = {
                 }
             }
 
+            lastX = e.clientX; lastY = e.clientY;
+            if (isPointerDragging) startAutoScroll();
             if (isPointerDragging && activeGhost) {
                 e.preventDefault();
                 activeGhost.style.left = (e.clientX - offsetX) + 'px';
@@ -110,6 +151,7 @@ window.BlazorKanban = {
         }
 
         function onPointerUp(e) {
+            stopAutoScroll();
             window.removeEventListener('pointermove', onPointerMove);
             window.removeEventListener('pointerup', onPointerUp);
             window.removeEventListener('pointercancel', onPointerCancel);

@@ -1,0 +1,76 @@
+@namespace BlazorTwUI.Components.UI
+@implements IDisposable
+@inject OfflineOutbox Outbox
+
+@* Shown only while changes are waiting. It sends them again by itself every 15 seconds and when asked. *@
+@if (Outbox.Count > 0)
+{
+    <div role="status" data-testid="outbox-banner"
+         class="flex flex-wrap items-center gap-3 border-b border-amber-300 bg-amber-50 px-4 py-2 text-sm text-amber-900 dark:border-amber-700 dark:bg-amber-950 dark:text-amber-100">
+        <span>
+            @(Outbox.Count == 1 ? "1 change is waiting to be sent." : $"{Outbox.Count} changes are waiting to be sent.")
+            @if (!string.IsNullOrEmpty(_message)) { <span class="ml-1">@_message</span> }
+        </span>
+        <button type="button" @onclick="SendNowAsync" disabled="@_busy" data-testid="outbox-send"
+                class="min-h-[32px] rounded-lg border border-amber-600 bg-white px-3 text-xs font-semibold text-amber-900 hover:bg-amber-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500 disabled:opacity-60 dark:bg-amber-900 dark:text-amber-50">
+            @(_busy ? "Sending…" : "Send now")
+        </button>
+    </div>
+}
+
+@code {
+    /// <summary>Sends the waiting changes; supplied by the app, which owns the web calls and the sign-in.</summary>
+    [Parameter, EditorRequired] public Func<Task<OutboxFlushResult>> Flush { get; set; } = default!;
+    /// <summary>Called after a send that changed something, so the page can reload its list.</summary>
+    [Parameter] public EventCallback OnSent { get; set; }
+
+    private bool _busy;
+    private string? _message;
+    private CancellationTokenSource? _cts;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Outbox.Changed += OnChanged;
+        await Outbox.LoadAsync();
+        _cts = new CancellationTokenSource();
+        _ = LoopAsync(_cts.Token);
+    }
+
+    private void OnChanged() => _ = InvokeAsync(StateHasChanged);
+
+    private async Task LoopAsync(CancellationToken ct)
+    {
+        try
+        {
+            while (!ct.IsCancellationRequested)
+            {
+                await Task.Delay(TimeSpan.FromSeconds(15), ct);
+                if (Outbox.Count > 0 && !_busy) await SendNowAsync();
+            }
+        }
+        catch (OperationCanceledException) { }
+    }
+
+    private async Task SendNowAsync()
+    {
+        if (_busy) return;
+        _busy = true;
+        _message = null;
+        await InvokeAsync(StateHasChanged);
+        try
+        {
+            var result = await Flush();
+            _message = result.Problem ?? (result.Rejected > 0 ? $"{result.Rejected} were refused by the server and removed." : null);
+            if (result.Sent > 0) await OnSent.InvokeAsync();
+        }
+        catch (Exception ex) when (ex is HttpRequestException or TaskCanceledException) { _message = "Still no connection."; }
+        finally { _busy = false; await InvokeAsync(StateHasChanged); }
+    }
+
+    public void Dispose()
+    {
+        Outbox.Changed -= OnChanged;
+        _cts?.Cancel();
+        _cts?.Dispose();
+    }
+}

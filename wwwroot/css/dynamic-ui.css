@@ -129,9 +129,23 @@ html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside nav > * { margin: 
 html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside nav { justify-content: space-around; }
 html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside nav > * { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; flex: 1 0 auto; }
 html[data-layout="dock"] .min-h-screen > .flex-1.flex > main { padding-bottom: calc(5rem + env(safe-area-inset-bottom)) !important; }
+/* Floating buttons sit above the bottom bar, not on its last link. */
+html[data-layout="dock"] button[aria-label="Scroll to top"] { bottom: calc(5.25rem + env(safe-area-inset-bottom)) !important; }
 /* The sidebar footer (when there is one) has no room in a bar. */
 html[data-layout="top"] .min-h-screen > .flex-1.flex > aside > div + div,
 html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside > div + div { display: none; }
+
+/* ---- phone header: every button stays on screen (the bar used to be 720px wide on a 390px phone, so the account menu and
+   the appearance button were off the edge and could not be reached). The brand shrinks and truncates; Light/Dark/Follow-my-device
+   and Contrast live in the appearance menu, so the duplicate switcher steps aside. ---- */
+@media (max-width: 639px) {
+    header.sticky { gap: .25rem; padding-inline: .5rem; }
+    header.sticky > div:first-child { flex: 1 1 0; min-width: 0; }
+    header.sticky > div:last-child { flex: 0 0 auto; gap: .125rem; }
+    header.sticky [aria-label="Theme Mode"], header.sticky [data-testid="contrast-toggle"] { display: none; }
+    header.sticky [data-testid="cbt-button"] { padding-inline: .5rem; font-size: .75rem; }
+    header.sticky [data-testid="account-menu-button"] { padding-inline: .25rem; }
+}
 
 /* ---- motion: "reduced" always; "system" follows the device; "full" ignores the device ---- */
 html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {

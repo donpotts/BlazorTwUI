@@ -15,6 +15,7 @@ public static class BlazorTwUIServiceExtensions
         services.TryAddScoped<IAppearanceStore, BrowserAppearanceStore>();
         services.AddScoped<DynamicUiService>();
         services.AddScoped<ToastService>();
+        services.AddScoped<OfflineOutbox>();
         services.AddScoped<TwSoundService>();
         services.AddScoped<TwPwaService>();
         services.AddSingleton<ComponentCatalogService>();
