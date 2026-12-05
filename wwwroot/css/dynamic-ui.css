@@ -62,6 +62,43 @@ html[data-look="material"] header.sticky svg { color: inherit; }
 /* Anything that opens over the page (menus, dropdowns, dialogs, the recorder) is always solid: text must never sit on top of other text, in any design system. */
 [role="dialog"]:not(.fixed), [role="menu"], [role="listbox"], dialog, .shadow-xl, .shadow-2xl, #modalCbtCoach .cbt-modal-card { background-color: var(--dy-solid) !important; opacity: 1 !important; -webkit-backdrop-filter: none !important; backdrop-filter: none !important; }
 
+/* ---- Dialogs, drawers and dropdowns wear the chosen design system (solid panels, each look's own shape, shadow and scrim) ---- */
+/* TwUI: crisp card, 1px border */
+html[data-look="twui"] [role="dialog"].fixed .relative.transform { border-radius: 16px; border: 1px solid rgba(127,127,127,.28); box-shadow: 0 20px 45px rgba(15,23,42,.25); }
+
+/* Microsoft Fluent: 8px corners, layered shadow, light scrim */
+html[data-look="fluent"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(0,0,0,.40); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-look="fluent"] [role="dialog"].fixed .relative.transform { border-radius: 8px; border: 1px solid rgba(127,127,127,.30); box-shadow: 0 2px 4px rgba(0,0,0,.14), 0 32px 64px rgba(0,0,0,.28); }
+html[data-look="fluent"] [role="dialog"]:not(.fixed) { border-radius: 8px; box-shadow: 0 2px 4px rgba(0,0,0,.14), 0 8px 16px rgba(0,0,0,.14); }
+html[data-look="fluent"] [role="dialog"].fixed .relative.transform h3 { font-weight: 600; }
+
+/* Material: large rounded surface, elevated, tonal header, pill buttons, soft scrim */
+html[data-look="material"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(0,0,0,.32); -webkit-backdrop-filter: none; backdrop-filter: none; }
+html[data-look="material"] [role="dialog"].fixed .relative.transform { border-radius: 28px; border: none; box-shadow: 0 11px 15px -7px rgba(0,0,0,.2), 0 24px 38px 3px rgba(0,0,0,.14), 0 9px 46px 8px rgba(0,0,0,.12); }
+html[data-look="material"] [role="dialog"].fixed .relative.transform > div:first-of-type + div, html[data-look="material"] [role="dialog"].fixed .relative.transform [class*="border-b"] { background: color-mix(in srgb, var(--dy-accent) 8%, var(--dy-solid)); }
+html[data-look="material"] [role="dialog"].fixed .relative.transform button { border-radius: 9999px; }
+html[data-look="material"] [role="dialog"]:not(.fixed) { border-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.20); }
+
+/* Apple Glass: floating rounded sheet over a heavily blurred page */
+html[data-look="glass"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(15,23,42,.30); -webkit-backdrop-filter: blur(16px) saturate(140%); backdrop-filter: blur(16px) saturate(140%); }
+html[data-look="glass"] [role="dialog"].fixed .relative.transform { border-radius: 28px; border: 1px solid rgba(255,255,255,.35); box-shadow: 0 24px 60px rgba(15,23,42,.30); background-image: linear-gradient(135deg, color-mix(in srgb, var(--dy-accent) 7%, transparent), transparent 55%); }
+html[data-look="glass"] [role="dialog"].fixed .relative.transform button { border-radius: 14px; }
+html[data-look="glass"] [role="dialog"]:not(.fixed) { border-radius: 22px; border: 1px solid rgba(255,255,255,.35); box-shadow: 0 18px 42px rgba(15,23,42,.22); }
+
+/* Scrims: light mode gets a light veil (no murky grey smudge), dark mode a deeper one. */
+html[data-look="twui"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(15,23,42,.30); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+html.dark[data-look="twui"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(2,6,23,.60); }
+html[data-look="fluent"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(15,23,42,.28); }
+html.dark[data-look="fluent"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(0,0,0,.55); }
+html[data-look="material"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(15,23,42,.26); }
+html.dark[data-look="material"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(0,0,0,.50); }
+html[data-look="glass"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(255,255,255,.22); -webkit-backdrop-filter: blur(14px) saturate(130%); backdrop-filter: blur(14px) saturate(130%); }
+html.dark[data-look="glass"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(2,6,23,.40); }
+/* The recorder dialog follows the same shapes. */
+html[data-look="fluent"] #modalCbtCoach .cbt-modal-card { border-radius: 8px; }
+html[data-look="material"] #modalCbtCoach .cbt-modal-card { border-radius: 28px; border: none; }
+html[data-look="glass"] #modalCbtCoach .cbt-modal-card { border-radius: 28px; border-color: rgba(255,255,255,.35); }
+
 /* ---- bottom-bar layout (phones and people who prefer it) ---- */
 html[data-layout="dock"] nav[aria-label="Main"], html[data-layout="dock"] aside[aria-label="Main"] {
     position: fixed; inset-inline: 0; inset-block-end: 0; inset-block-start: auto; width: 100%;
