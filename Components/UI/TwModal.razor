@@ -1,6 +1,6 @@
 @if (IsOpen)
 {
-    <div class="fixed inset-0 z-50 overflow-y-auto" aria-labelledby="modal-title" role="dialog" aria-modal="true">
+    <div @ref="_root" tabindex="-1" @onkeydown="OnKeyDown" class="fixed inset-0 z-50 overflow-y-auto outline-none" aria-labelledby="modal-title" role="dialog" aria-modal="true">
         <!-- Backdrop -->
         <div class="fixed inset-0 bg-slate-950/60 backdrop-blur-xs transition-opacity"
              @onclick="HandleBackdropClick"></div>
@@ -74,6 +74,24 @@
         "2xl" => "sm:max-w-2xl",
         _ => "sm:max-w-md"
     };
+
+    private ElementReference _root;
+    private bool _wasOpen;
+
+    /// <summary>When the dialog opens, keyboard focus moves into it, so Escape closes it and Tab stays with it.</summary>
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (IsOpen && !_wasOpen)
+        {
+            try { await _root.FocusAsync(); } catch (Exception ex) when (ex is Microsoft.JSInterop.JSException or InvalidOperationException) { }
+        }
+        _wasOpen = IsOpen;
+    }
+
+    private async Task OnKeyDown(KeyboardEventArgs e)
+    {
+        if (e.Key == "Escape") await CloseAsync();
+    }
 
     private async Task CloseAsync()
     {

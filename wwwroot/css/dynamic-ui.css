@@ -86,14 +86,16 @@ html[data-look="glass"] [role="dialog"].fixed .relative.transform button { borde
 html[data-look="glass"] [role="dialog"]:not(.fixed) { border-radius: 22px; border: 1px solid rgba(255,255,255,.35); box-shadow: 0 18px 42px rgba(15,23,42,.22); }
 
 /* Scrims: light mode gets a light veil (no murky grey smudge), dark mode a deeper one. */
-html[data-look="twui"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(15,23,42,.30); -webkit-backdrop-filter: blur(2px); backdrop-filter: blur(2px); }
+html[data-look="twui"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(15,23,42,.48); -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(2px); }
 html.dark[data-look="twui"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(2,6,23,.60); }
-html[data-look="fluent"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(15,23,42,.28); }
+html[data-look="fluent"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(15,23,42,.45); }
 html.dark[data-look="fluent"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(0,0,0,.55); }
-html[data-look="material"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(15,23,42,.26); }
+html[data-look="material"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(15,23,42,.50); }
 html.dark[data-look="material"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(0,0,0,.50); }
 html[data-look="glass"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(255,255,255,.22); -webkit-backdrop-filter: blur(14px) saturate(130%); backdrop-filter: blur(14px) saturate(130%); }
 html.dark[data-look="glass"] [role="dialog"].fixed > .fixed.inset-0 { background-color: rgba(2,6,23,.40); }
+/* Whatever the design system, the page behind a dialog is blurred so its text cannot be read through the veil: a crisp page behind a dialog reads as a see-through dialog. */
+html:not([data-look="glass"]) [role="dialog"].fixed > .fixed.inset-0 { -webkit-backdrop-filter: blur(7px); backdrop-filter: blur(7px); }
 /* The recorder dialog follows the same shapes. */
 html[data-look="fluent"] #modalCbtCoach .cbt-modal-card { border-radius: 8px; }
 html[data-look="material"] #modalCbtCoach .cbt-modal-card { border-radius: 28px; border: none; }
