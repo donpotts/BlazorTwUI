@@ -40,6 +40,8 @@ html[data-look="material"] header.sticky button:not([data-testid$="-menu-panel"]
 html[data-look="material"] aside { border-inline-end: none; border-start-end-radius: 16px; border-end-end-radius: 16px; box-shadow: 0 4px 16px rgba(0,0,0,.14); }
 html[data-look="material"] aside a { border-radius: 9999px; padding-inline: 16px; }
 html[data-look="material"] aside a[class*="bg-brand-50"] { background: color-mix(in srgb, var(--dy-accent) 20%, transparent); color: var(--dy-accent); }
+/* Dark: the accent itself is too dark to read on a dark surface, so the active item uses a lightened accent (any accent colour keeps 4.5:1). */
+html.dark[data-look="material"] aside a[class*="bg-brand-50"] { color: color-mix(in srgb, var(--dy-accent) 30%, white); }
 html[data-look="material"] main button:not([role]) { text-transform: uppercase; letter-spacing: 0.06em; font-size: 0.84rem; border-radius: 6px; }
 html[data-look="material"] .rounded-lg, html[data-look="material"] .rounded-xl { border-radius: 14px; }
 html[data-look="material"] .rounded-2xl, html[data-look="material"] .rounded-3xl { border-radius: 24px; }
