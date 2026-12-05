@@ -17,6 +17,7 @@
             ActionsTitle="@ActionsTitle"
             CellPadding="px-3 py-3"
             AllowColumnChooser="@Schema.Fields.Any(f => f.Kind == FieldKind.LongText)"
+            AllowExport="true" ExportFileName="@($"{Schema.Plural}.csv")" PdfReportTitle="@Schema.Plural"
             Class="@Class">
     <Columns>
         @foreach (var item in Schema.DisplayOrder())

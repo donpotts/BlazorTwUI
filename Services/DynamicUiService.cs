@@ -48,6 +48,13 @@ public sealed class DynamicUiService(IJSRuntime js, ThemeService theme, IAppeara
 
     public event Action? OnChange;
 
+    /// <summary>Load again, for example after someone signs in or out and the account behind the store has changed.</summary>
+    public Task ReloadAsync()
+    {
+        Loaded = false;
+        return InitializeAsync();
+    }
+
     public async Task InitializeAsync()
     {
         if (Loaded) return;

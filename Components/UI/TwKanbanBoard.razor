@@ -13,16 +13,21 @@
                 <span>📋</span>
                 <span>@Title</span>
                 <span class="text-xs font-mono font-normal px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">
-                    @(Columns.Sum(c => c.Cards.Count)) Tasks
+                    @(Columns.Sum(c => c.Cards.Count)) @ItemNounPlural
                 </span>
+                @if (ShowTouchBadge)
+                {
                 <span class="inline-flex items-center gap-1 text-[11px] font-semibold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/60 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800">
                     <span>📱 iOS & Android Touch Drag Ready</span>
                 </span>
+                }
             </h3>
-            <p class="text-xs text-slate-500 dark:text-slate-400">
-                Drag or navigate enterprise workflow tasks across progressive columns on desktop mouse or mobile touch screens.
-            </p>
+            <p class="text-xs text-slate-500 dark:text-slate-400">@Description</p>
         </div>
+
+        @if (ShowNewButton)
+
+        {
 
         <div class="flex items-center gap-2">
             <button type="button" @onclick="CreateQuickTask" class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-brand-600 hover:bg-brand-500 text-white text-xs font-semibold shadow-xs transition">
@@ -30,17 +35,19 @@
                 <span>New Task</span>
             </button>
         </div>
+
+        }
     </div>
 
     <!-- Columns Row -->
-    <div class="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 pb-2">
+    <div class="grid gap-4 pb-2" style="grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr));">
         @for (int colIndex = 0; colIndex < Columns.Count; colIndex++)
         {
             var cIndex = colIndex;
             var column = Columns[cIndex];
             var isWipOver = column.WipLimit.HasValue && column.Cards.Count > column.WipLimit.Value;
 
-            <div data-column-id="@column.Id" class="rounded-2xl bg-slate-50 dark:bg-slate-850/70 border border-slate-200 dark:border-slate-800 p-3.5 flex flex-col w-full min-w-0 sm:min-w-[270px] transition-all duration-200">
+            <div data-column-id="@column.Id" class="rounded-2xl bg-slate-50 dark:bg-slate-850/70 border border-slate-200 dark:border-slate-800 p-3.5 flex flex-col w-full min-w-0 transition-all duration-200">
                 <!-- Column Header -->
                 <div class="flex items-center justify-between pb-3 mb-3 border-b border-slate-200/80 dark:border-slate-800">
                     <div class="flex items-center gap-2">
@@ -73,7 +80,7 @@
                                 <div class="flex items-center gap-1.5">
                                     <!-- 6-Dot Touch & Mouse Drag Handle -->
                                     <div class="btui-kanban-handle p-1 -ml-1 text-slate-400 hover:text-brand-600 dark:hover:text-brand-400 cursor-grab active:cursor-grabbing touch-none select-none rounded hover:bg-slate-100 dark:hover:bg-slate-800 transition"
-                                         title="Drag Task (Touch & Mouse Supported on iOS & Android)">
+                                         title="Drag to move (touch, pen or mouse)">
                                         <svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
                                             <circle cx="8" cy="6" r="1.75" />
                                             <circle cx="16" cy="6" r="1.75" />
@@ -83,9 +90,11 @@
                                             <circle cx="16" cy="18" r="1.75" />
                                         </svg>
                                     </div>
+                                    @if (ShowPriority) {
                                     <span class="px-2 py-0.5 rounded-md font-semibold text-[10px] uppercase tracking-wider @GetPriorityBadgeClass(card.Priority)">
                                         @card.Priority
                                     </span>
+                                    }
                                 </div>
                                 <span class="text-slate-400 font-mono text-[10px]">#@card.Id.Substring(0, Math.Min(6, card.Id.Length))</span>
                             </div>
@@ -208,6 +217,14 @@
     [Parameter] public string CustomClass { get; set; } = "";
     [Parameter] public EventCallback<KanbanCard> OnCardMoved { get; set; }
 
+    /// <summary>The words for what a card is, so a board of bikes does not say "Tasks".</summary>
+    [Parameter] public string ItemNounPlural { get; set; } = "Tasks";
+    [Parameter] public string ItemNounSingular { get; set; } = "Task";
+    [Parameter] public string Description { get; set; } = "Drag or navigate enterprise workflow tasks across progressive columns on desktop mouse or mobile touch screens.";
+    [Parameter] public bool ShowNewButton { get; set; } = true;
+    [Parameter] public bool ShowTouchBadge { get; set; } = true;
+    [Parameter] public bool ShowPriority { get; set; } = true;
+
     private ElementReference _boardRef;
     private DotNetObjectReference<TwKanbanBoard>? _dotNetRef;
 
@@ -258,7 +275,7 @@
             sourceCol.Cards.Remove(card);
             targetCol.Cards.Add(card);
             await OnCardMoved.InvokeAsync(card);
-            Toast.Show("Task Moved", $"\"{card.Title}\" moved to {targetCol.Title}", SemanticVariant.Success);
+            Toast.Show(ItemNounSingular + " moved", $"\"{card.Title}\" moved to {targetCol.Title}", SemanticVariant.Success);
             StateHasChanged();
         }
     }
@@ -283,7 +300,7 @@
             sourceCol.Cards.Remove(card);
             targetCol.Cards.Add(card);
             OnCardMoved.InvokeAsync(card);
-            Toast.Show("Task Moved", $"\"{card.Title}\" moved to {targetCol.Title}", SemanticVariant.Success);
+            Toast.Show(ItemNounSingular + " moved", $"\"{card.Title}\" moved to {targetCol.Title}", SemanticVariant.Success);
         }
     }
 
@@ -295,7 +312,7 @@
             Columns[currentColIndex].Cards.Remove(card);
             Columns[targetColIndex].Cards.Add(card);
             OnCardMoved.InvokeAsync(card);
-            Toast.Show("Task Moved", $"\"{card.Title}\" moved to {Columns[targetColIndex].Title}", SemanticVariant.Success);
+            Toast.Show(ItemNounSingular + " moved", $"\"{card.Title}\" moved to {Columns[targetColIndex].Title}", SemanticVariant.Success);
         }
     }
 

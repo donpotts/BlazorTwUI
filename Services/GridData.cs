@@ -99,3 +99,58 @@ public static class GridCsv
         return sb.ToString();
     }
 }
+
+/// <summary>A minimal, dependency-free .xlsx writer (one sheet, text cells), so an Excel export needs no extra package or licence.</summary>
+public static class GridXlsx
+{
+    public static byte[] Build(string sheetName, IReadOnlyList<string> headers, IEnumerable<IReadOnlyList<string?>> rows)
+    {
+        using var ms = new System.IO.MemoryStream();
+        using (var zip = new System.IO.Compression.ZipArchive(ms, System.IO.Compression.ZipArchiveMode.Create, true))
+        {
+            Add(zip, "[Content_Types].xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Types xmlns=\"http://schemas.openxmlformats.org/package/2006/content-types\"><Default Extension=\"rels\" ContentType=\"application/vnd.openxmlformats-package.relationships+xml\"/><Default Extension=\"xml\" ContentType=\"application/xml\"/><Override PartName=\"/xl/workbook.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml\"/><Override PartName=\"/xl/worksheets/sheet1.xml\" ContentType=\"application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml\"/></Types>");
+            Add(zip, "_rels/.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument\" Target=\"xl/workbook.xml\"/></Relationships>");
+            Add(zip, "xl/workbook.xml", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><workbook xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\" xmlns:r=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships\"><sheets><sheet name=\"" + Esc(SafeName(sheetName)) + "\" sheetId=\"1\" r:id=\"rId1\"/></sheets></workbook>");
+            Add(zip, "xl/_rels/workbook.xml.rels", "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><Relationships xmlns=\"http://schemas.openxmlformats.org/package/2006/relationships\"><Relationship Id=\"rId1\" Type=\"http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet\" Target=\"worksheets/sheet1.xml\"/></Relationships>");
+            var sb = new System.Text.StringBuilder("<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?><worksheet xmlns=\"http://schemas.openxmlformats.org/spreadsheetml/2006/main\"><sheetData>");
+            Row(sb, headers);
+            foreach (var r in rows) Row(sb, r);
+            sb.Append("</sheetData></worksheet>");
+            Add(zip, "xl/worksheets/sheet1.xml", sb.ToString());
+        }
+        return ms.ToArray();
+    }
+
+    private static void Row(System.Text.StringBuilder sb, IReadOnlyList<string?> cells)
+    {
+        sb.Append("<row>");
+        foreach (var c in cells) sb.Append("<c t=\"inlineStr\"><is><t xml:space=\"preserve\">").Append(Esc(c ?? "")).Append("</t></is></c>");
+        sb.Append("</row>");
+    }
+
+    private static void Add(System.IO.Compression.ZipArchive zip, string path, string xml)
+    {
+        var e = zip.CreateEntry(path);
+        using var w = new System.IO.StreamWriter(e.Open(), new System.Text.UTF8Encoding(false));
+        w.Write(xml);
+    }
+
+    // Excel sheet names: at most 31 characters, none of : \ / ? * [ ]
+    private static string SafeName(string n)
+    {
+        var clean = new string(n.Where(ch => ":\\/?*[]".IndexOf(ch) < 0).ToArray()).Trim();
+        return clean.Length == 0 ? "Data" : clean.Length > 31 ? clean[..31] : clean;
+    }
+
+    // Strip characters XML 1.0 forbids, then escape the five markup characters.
+    private static string Esc(string s)
+    {
+        var sb = new System.Text.StringBuilder(s.Length);
+        foreach (var ch in s)
+        {
+            if (ch == 9 || ch == 10 || ch == 13 || (ch >= 32 && ch != 0xFFFE && ch != 0xFFFF && !char.IsSurrogate(ch)) || char.IsSurrogate(ch))
+                sb.Append(ch switch { '&' => "&amp;", '<' => "&lt;", '>' => "&gt;", '"' => "&quot;", '\'' => "&apos;", _ => ch.ToString() });
+        }
+        return sb.ToString();
+    }
+}
