@@ -1,0 +1,52 @@
+@* The signed-in person, as a dropdown: their name, Profile, Change password and Sign out. It sits beside the CBT button in the header.
+   The name and the three destinations come from the app; nothing here knows how the account is stored. *@
+<div class="relative" data-testid="account-menu" @onkeydown="OnKey">
+    <button type="button" @onclick="Toggle" aria-haspopup="menu" aria-expanded="@_open" title="Your account" data-testid="account-menu-button"
+            class="inline-flex min-h-[44px] max-w-[14rem] items-center gap-2 rounded-xl px-3 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-100 dark:hover:bg-slate-800">
+        <span class="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-brand-600 text-xs font-bold text-white" aria-hidden="true">@Initial</span>
+        <span class="hidden truncate sm:inline">@Name</span>
+        <svg viewBox="0 0 20 20" class="h-4 w-4 shrink-0" fill="currentColor" aria-hidden="true"><path d="M5.5 7.5 10 12l4.5-4.5z" /></svg>
+    </button>
+
+    @if (_open)
+    {
+        <button type="button" class="fixed inset-0 z-40 cursor-default" aria-label="Close" tabindex="-1" @onclick="Close"></button>
+        <div role="menu" aria-label="Your account" data-testid="account-menu-panel"
+             class="absolute end-0 z-50 mt-2 w-60 space-y-1 rounded-2xl border border-slate-200 bg-white p-2 text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            <div class="px-3 py-2">
+                <p class="truncate text-sm font-semibold">@Name</p>
+                @if (!string.IsNullOrWhiteSpace(Detail))
+                {
+                    <p class="truncate text-xs text-slate-600 dark:text-slate-300">@Detail</p>
+                }
+            </div>
+            <a role="menuitem" href="@ProfileHref" @onclick="Close" data-testid="account-profile"
+               class="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Profile</a>
+            <a role="menuitem" href="@PasswordHref" @onclick="Close" data-testid="account-password"
+               class="flex min-h-[44px] items-center rounded-xl px-3 text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Change password</a>
+            <button type="button" role="menuitem" @onclick="SignOutAsync" data-testid="sign-out"
+                    class="flex min-h-[44px] w-full items-center rounded-xl px-3 text-start text-sm font-medium hover:bg-slate-100 dark:hover:bg-slate-800">Sign out</button>
+        </div>
+    }
+</div>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = "";
+    [Parameter] public string? Detail { get; set; }
+    [Parameter] public string ProfileHref { get; set; } = "account";
+    [Parameter] public string PasswordHref { get; set; } = "account#password";
+    [Parameter] public EventCallback OnSignOut { get; set; }
+
+    private bool _open;
+    private string Initial => string.IsNullOrWhiteSpace(Name) ? "?" : char.ToUpperInvariant(Name.Trim()[0]).ToString();
+
+    private void Toggle() => _open = !_open;
+    private void Close() => _open = false;
+    private void OnKey(KeyboardEventArgs e) { if (e.Key == "Escape") _open = false; }
+
+    private async Task SignOutAsync()
+    {
+        _open = false;
+        await OnSignOut.InvokeAsync();
+    }
+}

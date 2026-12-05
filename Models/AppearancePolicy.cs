@@ -159,7 +159,7 @@ public static class AppearanceWords
 {
     public static string Facet(AppearanceFacet facet) => facet switch
     {
-        AppearanceFacet.Look => "Design style",
+        AppearanceFacet.Look => "Design system",
         AppearanceFacet.Mode => "Light or dark",
         AppearanceFacet.Accent => "Accent colour",
         AppearanceFacet.Contrast => "Contrast",
@@ -172,10 +172,10 @@ public static class AppearanceWords
 
     public static string Value(AppearanceFacet facet, string value) => (facet, value.ToLowerInvariant()) switch
     {
-        (AppearanceFacet.Look, "twui") => "Clean and crisp",
-        (AppearanceFacet.Look, "fluent") => "Soft and layered",
-        (AppearanceFacet.Look, "material") => "Rounded and tonal",
-        (AppearanceFacet.Look, "glass") => "Frosted glass",
+        (AppearanceFacet.Look, "twui") => "TwUI",
+        (AppearanceFacet.Look, "fluent") => "Microsoft Fluent",
+        (AppearanceFacet.Look, "material") => "Material",
+        (AppearanceFacet.Look, "glass") => "Apple Glass",
         (AppearanceFacet.Mode, "light") => "Light",
         (AppearanceFacet.Mode, "dark") => "Dark",
         (AppearanceFacet.Mode, "system") => "Follow my device",

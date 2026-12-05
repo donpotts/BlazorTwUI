@@ -1,0 +1,27 @@
+@inject IJSRuntime JS
+
+@* The header button of the built-in CBT Recorder (screen recording with coaching cues). The recorder script (wwwroot/coachkit/coachkit-cbt.js)
+   keeps this button's text and the two small buttons beside it up to date: elapsed time while recording, Ready, Setup. It needs the
+   recorder's dialog on the page, which cbt-loader.js adds. A click pauses and resumes; the square stops and offers the download; the
+   gear opens Options and Audio. *@
+<div class="inline-flex items-center gap-1" data-testid="cbt">
+    <button type="button" id="btnTopCbt" @onclick="ClickAsync" title="Configure CBT Recorder options" data-testid="cbt-button"
+            class="min-h-[44px] rounded-xl border border-slate-300 px-3 text-sm font-semibold text-slate-800 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800">CBT (Setup)</button>
+    <button type="button" id="btnTopCbtStop" @onclick="StopAsync" style="display:none" title="Stop and download" aria-label="Stop recording" data-testid="cbt-stop"
+            class="min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-300 text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800">&#9632;</button>
+    <button type="button" id="btnTopCbtConfig" @onclick="OptionsAsync" style="display:none" title="Options and audio" aria-label="Recorder options and audio" data-testid="cbt-options"
+            class="min-h-[44px] min-w-[44px] items-center justify-center rounded-xl border border-slate-300 text-slate-800 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-100 dark:hover:bg-slate-800">&#9881;</button>
+</div>
+
+@code {
+    private async Task ClickAsync() => await Call("onTopCbtClick");
+    private async Task StopAsync() => await Call("cbtStopRecording");
+    private async Task OptionsAsync() => await Call("openCbtCoachModal", "options");
+
+    // The recorder is loaded by the page after the app starts; a click before it is ready does nothing rather than throw.
+    private async Task Call(string function, params object?[] args)
+    {
+        try { await JS.InvokeVoidAsync(function, args); }
+        catch (JSException) { /* the recorder is not loaded yet */ }
+    }
+}

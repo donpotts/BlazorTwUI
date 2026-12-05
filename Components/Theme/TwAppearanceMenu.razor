@@ -1,0 +1,143 @@
+@using BlazorTwUI.Models
+@using BlazorTwUI.Services
+@implements IDisposable
+@inject DynamicUiService Dynamic
+
+@* The header control for "how this app looks": one button with its own icon and a dropdown of the common choices (design style,
+   light or dark, accent colour, spacing, text size). A choice is saved as soon as it is picked. It offers only what the person's
+   roles allow, shows a locked setting with the role that set it, and reports a refusal in words. Everything else is on the
+   full page (FullPageHref). All words come from AppearanceWords. *@
+<div class="relative" data-testid="appearance-menu" @onkeydown="OnKey">
+    <button type="button" @onclick="Toggle" aria-haspopup="dialog" aria-expanded="@_open" aria-label="How this app looks" title="How this app looks"
+            data-testid="appearance-menu-button"
+            class="inline-flex min-h-[44px] min-w-[44px] items-center justify-center rounded-xl text-slate-700 hover:bg-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-600 dark:text-slate-200 dark:hover:bg-slate-800">
+        @* A frame split into two looks with a dot for the accent: not the sun, moon or monitor of the colour-mode switch. *@
+        <svg viewBox="0 0 24 24" class="h-6 w-6" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="4" width="18" height="16" rx="3.5" />
+            <path d="M12 4v16" />
+            <path d="M3 10h9" />
+            <circle cx="16.5" cy="9" r="1.6" fill="currentColor" stroke="none" />
+            <path d="M15 15.5h3.5" />
+        </svg>
+    </button>
+
+    @if (_open)
+    {
+        <button type="button" class="fixed inset-0 z-40 cursor-default" aria-label="Close" tabindex="-1" @onclick="Close"></button>
+        <div role="dialog" aria-label="How this app looks" data-testid="appearance-menu-panel"
+             class="absolute end-0 z-50 mt-2 w-[min(22rem,calc(100vw-1.5rem))] space-y-4 rounded-2xl border border-slate-200 bg-white p-4 text-slate-900 shadow-xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100">
+            @if (Dynamic.LastError is not null)
+            {
+                <p role="alert" class="rounded-lg border border-red-300 bg-red-50 p-2 text-sm text-red-800 dark:border-red-700 dark:bg-red-950 dark:text-red-200">@Dynamic.LastError</p>
+            }
+            @if (Dynamic.LastProblems.Count > 0)
+            {
+                <ul role="alert" class="list-disc space-y-1 rounded-lg border border-red-300 bg-red-50 p-2 ps-6 text-sm text-red-800 dark:border-red-700 dark:bg-red-950 dark:text-red-200">
+                    @foreach (var p in Dynamic.LastProblems) { <li>@p.Message</li> }
+                </ul>
+            }
+
+            @foreach (var facet in Shown)
+            {
+                var f = facet;
+                var offered = Dynamic.Effective.Offer(f);
+                var locked = Dynamic.Effective.Locks.TryGetValue(f, out var lk);
+                <div class="space-y-1.5" data-facet="@f">
+                    <div class="flex flex-wrap items-baseline gap-x-2">
+                        <span id="menu-lbl-@f" class="text-sm font-semibold">@AppearanceWords.Facet(f)</span>
+                        @if (locked)
+                        {
+                            <span class="text-xs text-slate-600 dark:text-slate-300">Set by the @lk.Role role</span>
+                        }
+                    </div>
+                    <div role="radiogroup" aria-labelledby="menu-lbl-@f" class="flex flex-wrap gap-1.5">
+                        @if (f == AppearanceFacet.Accent)
+                        {
+                            @foreach (var a in offered)
+                            {
+                                var accent = a;
+                                <button type="button" role="radio" aria-checked="@(Dynamic.Choice.Get(f) == accent)" aria-label="@AppearanceWords.Value(f, accent)" title="@AppearanceWords.Value(f, accent)"
+                                        disabled="@locked" data-accent-swatch="@accent" @onclick="() => PickAsync(f, accent)"
+                                        style="background:@AppearanceCatalog.AccentSwatches[accent]"
+                                        class="h-7 w-7 rounded-full border-2 disabled:opacity-60 @(Dynamic.Choice.Get(f) == accent ? "border-slate-900 dark:border-white" : "border-transparent")"></button>
+                            }
+                        }
+                        else if (f == AppearanceFacet.Mode)
+                        {
+                            @foreach (var m in offered)
+                            {
+                                var mode = m;
+                                <button type="button" role="radio" aria-checked="@(Dynamic.Choice.Get(f) == mode)" disabled="@locked" @onclick="() => PickAsync(f, mode)"
+                                        class="@ChoiceClass(Dynamic.Choice.Get(f) == mode) inline-flex items-center gap-1.5">
+                                    @ModeIcon(mode)
+                                    @AppearanceWords.Value(f, mode)
+                                </button>
+                            }
+                        }
+                        else
+                        {
+                            @foreach (var v in offered)
+                            {
+                                var value = v;
+                                <button type="button" role="radio" aria-checked="@(Dynamic.Choice.Get(f) == value)" disabled="@locked" @onclick="() => PickAsync(f, value)"
+                                        class="@ChoiceClass(Dynamic.Choice.Get(f) == value)">@AppearanceWords.Value(f, value)</button>
+                            }
+                        }
+                    </div>
+                </div>
+            }
+
+            <div class="flex items-center justify-between gap-2 border-t border-slate-200 pt-3 dark:border-slate-700">
+                <a href="@FullPageHref" class="text-sm font-semibold text-brand-700 underline dark:text-brand-300" @onclick="Close">More choices</a>
+                <button type="button" @onclick="ResetAsync" class="rounded-lg border border-slate-300 px-3 py-1.5 text-sm font-medium dark:border-slate-600">Standard look</button>
+            </div>
+        </div>
+    }
+</div>
+
+@code {
+    /// <summary>The page with every choice (spacing, direction, motion, menu layout and the rest).</summary>
+    [Parameter] public string FullPageHref { get; set; } = "appearance";
+
+    private static readonly AppearanceFacet[] Shown =
+        [AppearanceFacet.Look, AppearanceFacet.Mode, AppearanceFacet.Accent, AppearanceFacet.Density, AppearanceFacet.TextScale];
+
+    private bool _open;
+
+    protected override async Task OnInitializedAsync()
+    {
+        Dynamic.OnChange += Refresh;
+        await Dynamic.InitializeAsync();
+    }
+
+    private void Refresh() => InvokeAsync(StateHasChanged);
+    private void Toggle() => _open = !_open;
+    private void Close() => _open = false;
+    private void OnKey(KeyboardEventArgs e) { if (e.Key == "Escape") _open = false; }
+
+    private async Task PickAsync(AppearanceFacet facet, string value)
+    {
+        if (Dynamic.Choice.Get(facet) == value) return;
+        var next = Dynamic.Choice.Clone();
+        next.Set(facet, value);
+        await Dynamic.SaveAsync(next);   // a refusal stays in Dynamic.LastProblems and is shown above; the page keeps the last good choice
+    }
+
+    private Task ResetAsync() => Dynamic.ResetAsync();
+
+    private static string ChoiceClass(bool on) => "rounded-lg border px-2.5 py-1.5 text-sm font-medium disabled:opacity-60 " +
+        (on ? "border-brand-600 bg-brand-50 text-brand-900 dark:bg-brand-950 dark:text-brand-100" : "border-slate-300 dark:border-slate-600");
+
+    private static RenderFragment ModeIcon(string mode) => builder =>
+    {
+        var path = mode switch
+        {
+            "light" => "M12 3v2m0 14v2M5.6 5.6l1.4 1.4m10 10 1.4 1.4M3 12h2m14 0h2M5.6 18.4 7 17m10-10 1.4-1.4M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8Z",
+            "dark" => "M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5Z",
+            _ => "M4 5h16v11H4zM9 20h6M12 16v4",
+        };
+        builder.AddMarkupContent(0, $"<svg viewBox=\"0 0 24 24\" class=\"h-4 w-4\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"1.8\" stroke-linecap=\"round\" stroke-linejoin=\"round\" aria-hidden=\"true\"><path d=\"{path}\" /></svg>");
+    };
+
+    public void Dispose() => Dynamic.OnChange -= Refresh;
+}
