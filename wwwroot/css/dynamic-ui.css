@@ -99,11 +99,39 @@ html[data-look="fluent"] #modalCbtCoach .cbt-modal-card { border-radius: 8px; }
 html[data-look="material"] #modalCbtCoach .cbt-modal-card { border-radius: 28px; border: none; }
 html[data-look="glass"] #modalCbtCoach .cbt-modal-card { border-radius: 28px; border-color: rgba(255,255,255,.35); }
 
-/* ---- bottom-bar layout (phones and people who prefer it) ---- */
-html[data-layout="dock"] nav[aria-label="Main"], html[data-layout="dock"] aside[aria-label="Main"] {
-    position: fixed; inset-inline: 0; inset-block-end: 0; inset-block-start: auto; width: 100%;
-    flex-direction: row; justify-content: space-around; z-index: 40;
+/* ---- menu placement: side (the default), top, or bottom bar. ----
+   The shell renders ONE sidebar <aside> next to <main>; these rules turn that same aside into a bar across the top or the bottom,
+   so nothing is rendered twice and the menu keeps its links, order and active state. The phone drawer (an aside inside .fixed) is untouched. */
+html[data-layout="top"] .min-h-screen > .flex-1.flex,
+html[data-layout="dock"] .min-h-screen > .flex-1.flex { flex-direction: column; }
+html[data-layout="top"] header button[aria-label="Toggle Navigation Drawer"],
+html[data-layout="dock"] header button[aria-label="Toggle Navigation Drawer"] { display: none; }
+
+html[data-layout="top"] .min-h-screen > .flex-1.flex > aside,
+html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside {
+    display: flex !important; flex-direction: row; align-items: center; width: 100% !important; max-width: 100%;
+    height: auto !important; margin: 0 !important; border-radius: 0 !important; overflow-x: auto; overflow-y: hidden;
+    border-inline-end: 0 !important; box-shadow: none; padding: .25rem .75rem;
+    border-block-end: 1px solid rgba(148,163,184,.35); scrollbar-width: thin;
 }
+html[data-layout="top"] .min-h-screen > .flex-1.flex > aside { position: sticky; top: 4rem; z-index: 20; }
+html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside {
+    position: fixed; inset-inline: 0; inset-block: auto 0; z-index: 40; border-block-end: 0;
+    border-block-start: 1px solid rgba(148,163,184,.35); padding: .25rem .5rem calc(.25rem + env(safe-area-inset-bottom));
+    box-shadow: 0 -4px 16px rgba(0,0,0,.10);
+}
+html[data-layout="top"] .min-h-screen > .flex-1.flex > aside > div,
+html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside > div { display: flex; flex-direction: row; width: 100%; flex: 1 1 auto; }
+html[data-layout="top"] .min-h-screen > .flex-1.flex > aside nav,
+html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside nav { display: flex; flex-direction: row; gap: .25rem; width: 100%; }
+html[data-layout="top"] .min-h-screen > .flex-1.flex > aside nav > *,
+html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside nav > * { margin: 0 !important; flex: 0 0 auto; white-space: nowrap; }
+html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside nav { justify-content: space-around; }
+html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside nav > * { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; flex: 1 0 auto; }
+html[data-layout="dock"] .min-h-screen > .flex-1.flex > main { padding-bottom: calc(5rem + env(safe-area-inset-bottom)) !important; }
+/* The sidebar footer (when there is one) has no room in a bar. */
+html[data-layout="top"] .min-h-screen > .flex-1.flex > aside > div + div,
+html[data-layout="dock"] .min-h-screen > .flex-1.flex > aside > div + div { display: none; }
 
 /* ---- motion: "reduced" always; "system" follows the device; "full" ignores the device ---- */
 html[data-motion="reduced"] *, html[data-motion="reduced"] *::before, html[data-motion="reduced"] *::after {
