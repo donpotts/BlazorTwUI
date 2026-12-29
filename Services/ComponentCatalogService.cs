@@ -1993,7 +1993,7 @@ public class ComponentCatalogService
         {
             Name = "TwFeatureCard",
             Category = "Cards, Grids & Bento Systems",
-            Description = "Service feature card with gradient background icon, bold headline, and subtle hover scale.",
+            Description = "Service feature card with gradient background icon, bold headline, and subtle hover scale.\n\nThe action footer appears only when `OnClick` is supplied and `LinkText` is not blank. React and Expo use the same rule with `onClick` and `linkText`; supplying a callback keeps the default \"Explore feature\" label.",
             RazorSnippet = "<TwFeatureCard Title=\"\" Description=\"\" LinkText=\"Explore feature\" />",
             Parameters = new List<ComponentParameterDoc>
             {

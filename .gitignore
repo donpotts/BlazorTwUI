@@ -44,3 +44,8 @@ __pycache__/
 *.pyc
 
 .aider*
+
+## Local build and test output
+artifacts/
+artifacts-*/
+

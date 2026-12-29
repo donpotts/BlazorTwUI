@@ -7,6 +7,14 @@
     <title>BlazorTwUI — Mobile-First Component System</title>
     <base href="/" />
 
+    <script>
+        window.fetchText = async (url) => {
+            const response = await fetch(url);
+            if (!response.ok) throw new Error(`Failed to fetch ${url}: ${response.status}`);
+            return await response.text();
+        };
+    </script>
+
     <!-- Dynamic UI first paint: apply the cached appearance before anything draws -->
     <script>
         (function () {
@@ -79,6 +87,7 @@
     <link rel="stylesheet" href="lib/gridstack/dist/gridstack.min.css" />
     <link rel="stylesheet" href="css/app.min.css" />
     <link rel="stylesheet" href="css/dynamic-ui.css" />
+    <link rel="stylesheet" href="css/kanban.css" />
     <link rel="stylesheet" href="BlazorTwUI.styles.css" />
     <script>
         window.seekHyperframes = function(seconds) {
@@ -113,7 +122,7 @@
     <script src="js/media_recorder.js"></script>
     <script src="js/tw-agentkit.js"></script>
     <script src="js/tw-enterprise.js"></script>
-    <script src="js/kanban.js"></script>
+    <script type="module" src="js/kanban.js"></script>
     <script src="js/pdf_helper.js"></script>
     <script src="lib/gridstack/dist/gridstack-all.js"></script>
     <script>

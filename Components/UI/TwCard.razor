@@ -42,7 +42,7 @@
     [Parameter] public TwCardSlots? Classes { get; set; }
 
     private string ComputedBaseClasses => TwClassBuilder
-        .Create("rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs")
+        .Create("rounded-2xl bg-white/95 dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-xs")
         .AddIf(Hoverable, "hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all duration-200")
         .AddIf(OverflowVisible, "overflow-visible", "overflow-hidden")
         .Add(Classes?.Base)

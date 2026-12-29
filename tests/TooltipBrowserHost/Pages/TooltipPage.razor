@@ -1,0 +1,23 @@
+@page "/"
+@rendermode InteractiveServer
+<main>
+    <h1>Tooltip verification</h1>
+    <p id="existing">Existing description.</p>
+    <section>
+        <TwTooltip Text="Top helpful tip" Placement="top"><button aria-describedby="@(_clicks == 0 ? "existing" : "updated")" @onclick="Increment">Help top</button></TwTooltip>
+        <TwTooltip Text="Bottom helpful tip" Placement="bottom"><button>Help bottom</button></TwTooltip>
+        <TwTooltip Text="Left helpful tip" Placement="left"><button>Help left</button></TwTooltip>
+        <TwTooltip Text="Right helpful tip" Placement="right"><button>Help right</button></TwTooltip>
+    </section>
+    <output id="clicks">@_clicks</output>
+    <span id="updated" hidden>Updated description.</span>
+    @if (_showDynamic) { <TwTooltip Text="Added helpful tip"><button>Added help</button></TwTooltip> }
+    <button @onclick="() => _showDynamic = !_showDynamic">Toggle added</button>
+    @if (_ready) { <span id="interactive-ready" hidden>Ready</span> }
+</main>
+@code {
+    private int _clicks;
+    private bool _ready, _showDynamic;
+    private void Increment() => _clicks++;
+    protected override void OnAfterRender(bool firstRender) { if (firstRender) { _ready = true; StateHasChanged(); } }
+}

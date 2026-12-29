@@ -3,6 +3,7 @@ using BlazorTwUI.Components.UI;
 using BlazorTwUI.Models;
 using BlazorTwUI.Services;
 using Microsoft.Extensions.DependencyInjection;
+using System.Runtime.CompilerServices;
 using Xunit;
 
 namespace BlazorTwUI.Tests;
@@ -64,13 +65,20 @@ public class AgentConsoleTests : TestContext
     }
 
     [Fact]
-    public void InvalidJson_ShowsError_AndKeepsAgentBlocked()
+    public async Task InvalidJson_ShowsError_AndKeepsAgentBlocked()
     {
         var cut = Render();
         cut.WaitForElement("[data-testid=approval-gate]", TimeSpan.FromSeconds(5));
 
-        cut.Find("textarea[id^=gate-args-]").Input("{oops");
-        cut.Find("[data-testid=approve]").Click();
+        // Find and dispatch on the renderer so a queued agent update cannot replace the event handler between them.
+        await cut.InvokeAsync(() => cut.Find("textarea[id^=gate-args-]").Input("{oops"));
+        await cut.InvokeAsync(() =>
+        {
+            Assert.Equal("{oops", cut.Find("textarea[id^=gate-args-]").GetAttribute("value"));
+            Assert.Equal(AgentRunStatus.AwaitingApproval, cut.Instance.Session.Status);
+            Assert.Single(cut.Instance.Session.PendingApprovals);
+            cut.Find("[data-testid=approve]").Click();
+        });
 
         Assert.Contains("valid JSON", cut.Find("[role=alert]").TextContent);
         Assert.Single(cut.FindAll("[data-testid=approval-gate]"));
@@ -144,6 +152,33 @@ public class AgentConsoleTests : TestContext
         foreach (var field in cut.FindAll("[data-testid=approval-gate] textarea, [data-testid=approval-gate] input"))
             Assert.NotEmpty(cut.FindAll($"label[for='{field.Id}']"));
         cut.Find("[data-testid=cancel]").Click();
+    }
+
+    [Fact]
+    public void Server_approval_arguments_are_read_only_when_edits_are_not_supported()
+    {
+        var cut = RenderComponent<TwAgentConsole>(p => p.Add(c => c.Transport, new ServerApprovalTransport()));
+        cut.Find("[data-testid=run]").Click();
+        cut.WaitForElement("[data-testid=approval-gate]", TimeSpan.FromSeconds(5));
+        Assert.True(cut.Find("textarea[id^=gate-args-]").HasAttribute("readonly"));
+        Assert.Contains("read only", cut.Find("[data-testid=approval-gate]").TextContent);
+        cut.Find("[data-testid=approve]").Click();
+        cut.WaitForAssertion(() => Assert.Equal("Finished", cut.Find("[data-testid=run-status]").TextContent), TimeSpan.FromSeconds(5));
+    }
+
+    private sealed class ServerApprovalTransport : IAgentTransport
+    {
+        public async IAsyncEnumerable<AgUiEvent> RunAsync(string prompt, AgentRunContext context,
+            [EnumeratorCancellation] CancellationToken ct)
+        {
+            await Task.Yield();
+            yield return new(AgUiEventType.RunStarted);
+            yield return new(AgUiEventType.ToolCallStart, "c1", "change item");
+            yield return new(AgUiEventType.ToolCallArgs, "c1", Text: "{\"id\":1}");
+            yield return new(AgUiEventType.ApprovalRequired, "c1", Text: "{\"id\":1}");
+            yield return new(AgUiEventType.ToolCallEnd, "c1");
+            yield return new(AgUiEventType.RunFinished);
+        }
     }
 
     private static string StateValue(IRenderedComponent<TwAgentConsole> cut, string key)

@@ -13,10 +13,28 @@ namespace BlazorTwUI.Services;
 /// high-fidelity PDF reports matching BlazorTwUI's theme branding, accent colors,
 /// KPI bento cards, and typography.
 /// </summary>
+#if MYUI_PDF
+internal static class PdfReportService
+#else
 public static class PdfReportService
+#endif
 {
-    public static byte[] GenerateReportPdf(PdfBrandedReportDocument doc)
+    public static byte[] GenerateReportPdf(PdfBrandedReportDocument doc) => GenerateReportPdf(doc, null);
+
+    public static byte[] GenerateReportPdf(PdfBrandedReportDocument doc, int? maxPages)
     {
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            return GenerateReportPdfInvariant(doc, maxPages);
+        }
+        finally { CultureInfo.CurrentCulture = culture; }
+    }
+
+    private static byte[] GenerateReportPdfInvariant(PdfBrandedReportDocument doc, int? maxPages)
+    {
+        if (maxPages is <= 0) throw new ArgumentOutOfRangeException(nameof(maxPages));
         using var ms = new MemoryStream();
         using var writer = new StreamWriter(ms, Encoding.ASCII, leaveOpen: true);
 
@@ -39,7 +57,13 @@ public static class PdfReportService
             : PdfReportColor.FromAccent(doc.Accent);
 
         // Partition rows into pages
-        var pages = PartitionIntoPages(doc, ph);
+        var widths = ColumnWidths(doc, pw - 80.0);
+        var headerLines = new List<List<string>>();
+        for (int c = 0; c < doc.Columns.Count; c++)
+            headerLines.Add(Wrap(doc.Columns[c].Header, widths[c] - 16.0, 8.0));
+        double headerHeight = Math.Max(22.0, MaxLines(headerLines) * 10.0 + 12.0);
+        var layout = CreateHeaderLayout(doc, pw - 80.0);
+        var pages = PartitionIntoPages(doc, widths, ph, headerHeight, layout, maxPages);
         int totalPages = pages.Count;
 
         // Write PDF Header
@@ -73,7 +97,7 @@ public static class PdfReportService
         for (int p = 0; p < totalPages; p++)
         {
             var pageData = pages[p];
-            string contentStream = BuildReportPageStream(doc, pageData, p + 1, totalPages, pw, ph, accentColor);
+            string contentStream = BuildReportPageStream(doc, pageData, p + 1, totalPages, pw, ph, accentColor, widths, headerLines, headerHeight, layout);
             byte[] streamBytes = Encoding.UTF8.GetBytes(contentStream);
 
             int pageObj = 3 + p * 2;
@@ -132,64 +156,63 @@ public static class PdfReportService
         return ms.ToArray();
     }
 
-    private static List<ReportPageSlice> PartitionIntoPages(PdfBrandedReportDocument doc, double pageHeight)
+    private static List<ReportPageSlice> PartitionIntoPages(PdfBrandedReportDocument doc, List<double> widths, double pageHeight, double headerHeight, ReportHeaderLayout layout, int? maxPages)
     {
         var slices = new List<ReportPageSlice>();
-        double printableBottom = 55.0; // bottom margin for footer
+        double firstTop = pageHeight - 87.0 - layout.OrganizationHeight
+            - (layout.Title.Count - 1) * 19.0 - (layout.Metadata.Count - 1) * 11.0
+            - (layout.Kpis.Count > 0 ? layout.KpiHeight + 18.0 : 0.0);
+        double continuedTop = pageHeight - 60.0 - layout.ContinuedTitle.Count * 12.0;
+        double footerReserve = 55.0 + (layout.Footer.Count - 1) * 9.0
+            + (doc.ShowAttestationSeal && !string.IsNullOrEmpty(doc.Sha256Seal) ? 9.0 : 0.0);
+        if (continuedTop - headerHeight - footerReserve < 22.0 || firstTop - headerHeight < footerReserve)
+            throw new ArgumentException("The report header, column headings, or footer do not fit on the page.");
 
-        // Page 1 header + KPI cards consume more vertical room
-        double p1Top = pageHeight - 40.0;
-        double p1Used = 120.0; // Header band + org + title + meta
-        if (doc.Kpis != null && doc.Kpis.Count > 0)
+        ReportPageSlice NewPage()
         {
-            p1Used += 65.0; // KPI Cards bento row
+            if (maxPages.HasValue && slices.Count >= maxPages.Value)
+                throw new ArgumentException("The report exceeds the page limit.", nameof(doc));
+            var slice = new ReportPageSlice { IsFirstPage = slices.Count == 0 };
+            slice.Available = (slice.IsFirstPage ? firstTop : continuedTop) - headerHeight - footerReserve;
+            slices.Add(slice);
+            return slice;
         }
-        p1Used += 30.0; // Table column header height + gap
 
-        double p1TableAvailableHeight = p1Top - p1Used - printableBottom;
-        double rowHeight = 20.0;
-        int p1MaxRows = Math.Max(1, (int)(p1TableAvailableHeight / rowHeight));
-
-        // Subsequent pages have compact header
-        double pSubTop = pageHeight - 40.0;
-        double pSubUsed = 50.0 + 30.0; // Compact header + table column header
-        double pSubTableAvailableHeight = pSubTop - pSubUsed - printableBottom;
-        int pSubMaxRows = Math.Max(1, (int)(pSubTableAvailableHeight / rowHeight));
-
-        int totalRows = doc.Rows.Count;
-        int currentIndex = 0;
-
-        // Page 1
-        int p1Count = Math.Min(totalRows, p1MaxRows);
-        slices.Add(new ReportPageSlice
+        var page = NewPage();
+        int itemCount = doc.Rows.Count + (doc.SummaryRow == null ? 0 : 1);
+        for (int item = 0; item < itemCount; item++)
         {
-            StartRowIndex = currentIndex,
-            RowCount = p1Count,
-            IsFirstPage = true,
-            HasSummaryOnThisPage = (p1Count == totalRows) && (doc.SummaryRow != null)
-        });
-        currentIndex += p1Count;
-
-        // Subsequent pages
-        while (currentIndex < totalRows)
-        {
-            int count = Math.Min(totalRows - currentIndex, pSubMaxRows);
-            bool isLast = (currentIndex + count) >= totalRows;
-            slices.Add(new ReportPageSlice
+            bool summary = item == doc.Rows.Count;
+            var cells = summary ? doc.SummaryRow! : doc.Rows[item].Cells;
+            var lines = new List<List<string>>();
+            for (int c = 0; c < doc.Columns.Count; c++)
             {
-                StartRowIndex = currentIndex,
-                RowCount = count,
-                IsFirstPage = false,
-                HasSummaryOnThisPage = isLast && (doc.SummaryRow != null)
-            });
-            currentIndex += count;
+                string text = c < cells.Count ? cells[c] : string.Empty;
+                double size = summary ? 8.0 : doc.Columns[c].IsBadge ? 6.5 : 7.5;
+                lines.Add(Wrap(text, widths[c] - 16.0, size));
+            }
+            int totalLines = MaxLines(lines);
+            double fullHeight = Math.Max(summary ? 22.0 : 19.0, totalLines * 10.0 + (summary ? 12.0 : 9.0));
+            double freshCapacity = continuedTop - headerHeight - footerReserve;
+            if (page.Rows.Count > 0 && fullHeight > page.Available && fullHeight <= freshCapacity)
+                page = NewPage();
+            int offset = 0;
+            do
+            {
+                int capacity = (int)Math.Floor((page.Available - (summary ? 12.0 : 9.0)) / 10.0);
+                if (capacity < 1)
+                {
+                    page = NewPage();
+                    continue;
+                }
+                int count = Math.Min(totalLines - offset, capacity);
+                double height = Math.Max(summary ? 22.0 : 19.0, count * 10.0 + (summary ? 12.0 : 9.0));
+                page.Rows.Add(new ReportRowSlice { Lines = lines, Start = offset, Count = count, Height = height, IsSummary = summary, RowIndex = item });
+                page.Available -= height;
+                offset += count;
+                if (offset < totalLines) page = NewPage();
+            } while (offset < totalLines);
         }
-
-        if (slices.Count == 0)
-        {
-            slices.Add(new ReportPageSlice { StartRowIndex = 0, RowCount = 0, IsFirstPage = true });
-        }
-
         return slices;
     }
 
@@ -200,7 +223,11 @@ public static class PdfReportService
         int totalPages,
         double pw,
         double ph,
-        PdfReportColor accent)
+        PdfReportColor accent,
+        List<double> colWidths,
+        List<List<string>> headerLines,
+        double thHeight,
+        ReportHeaderLayout layout)
     {
         var sb = new StringBuilder();
 
@@ -217,93 +244,69 @@ public static class PdfReportService
             sb.AppendLine($"{accent.R:F3} {accent.G:F3} {accent.B:F3} rg {leftMargin:F0} {currentY:F0} {tableWidth:F0} 4 re f");
             currentY -= 18.0;
 
-            // Organization & Tagline (dynamic, only rendered if provided)
-            if (!string.IsNullOrWhiteSpace(doc.OrganizationName))
+            for (int i = 0; i < layout.Organization.Count; i++)
+                sb.AppendLine($"BT /F2 10 Tf {accent.R:F3} {accent.G:F3} {accent.B:F3} rg {leftMargin:F1} {currentY - 11 * i:F1} Td ({EscapePdf(layout.Organization[i])}) Tj ET");
+            if (layout.Environment.Count > 0)
             {
-                sb.AppendLine("BT");
-                sb.AppendLine("/F2 10 Tf");
-                sb.AppendLine($"{accent.R:F3} {accent.G:F3} {accent.B:F3} rg");
-                sb.AppendLine($"{leftMargin:F0} {currentY:F0} Td ({EscapePdf(doc.OrganizationName)}) Tj");
-                sb.AppendLine("ET");
-            }
-
-            // Environment Pill on Top Right (dynamic, only rendered if provided)
-            if (!string.IsNullOrWhiteSpace(doc.Environment))
-            {
-                double pillW = Math.Max(50.0, doc.Environment.Length * 5.5 + 16.0);
-                double pillH = 14.0;
+                double pillW = layout.EnvironmentWidth;
+                double pillH = 14.0 + (layout.Environment.Count - 1) * 11.0;
                 double pillX = rightMargin - pillW;
-                sb.AppendLine($"0.92 0.95 0.98 rg {pillX:F0} {currentY - 3:F0} {pillW:F0} {pillH:F0} re f");
-                sb.AppendLine($"0.7 0.8 0.9 RG 0.5 w {pillX:F0} {currentY - 3:F0} {pillW:F0} {pillH:F0} re S");
-                sb.AppendLine($"BT /F2 7 Tf {accent.R:F3} {accent.G:F3} {accent.B:F3} rg {pillX + 8:F0} {currentY:F0} Td ({EscapePdf(doc.Environment)}) Tj ET");
+                sb.AppendLine($"0.92 0.95 0.98 rg {pillX:F1} {currentY - pillH + 11:F1} {pillW:F1} {pillH:F1} re f");
+                sb.AppendLine($"0.7 0.8 0.9 RG 0.5 w {pillX:F1} {currentY - pillH + 11:F1} {pillW:F1} {pillH:F1} re S");
+                for (int i = 0; i < layout.Environment.Count; i++)
+                    sb.AppendLine($"BT /F2 7 Tf {accent.R:F3} {accent.G:F3} {accent.B:F3} rg {pillX + 8:F1} {currentY - 11 * i:F1} Td ({EscapePdf(layout.Environment[i])}) Tj ET");
             }
+            currentY -= layout.OrganizationHeight;
 
-            if (!string.IsNullOrWhiteSpace(doc.OrganizationName) || !string.IsNullOrWhiteSpace(doc.Environment))
+            for (int i = 0; i < layout.Title.Count; i++)
+                sb.AppendLine($"BT /F2 16 Tf 0.08 0.12 0.2 rg {leftMargin:F1} {currentY - 19 * i:F1} Td ({EscapePdf(layout.Title[i])}) Tj ET");
+            currentY -= 19.0 + (layout.Title.Count - 1) * 19.0;
+
+            for (int i = 0; i < layout.Metadata.Count; i++)
+                sb.AppendLine($"BT /F1 8.5 Tf 0.4 0.45 0.5 rg {leftMargin:F1} {currentY - 11 * i:F1} Td ({EscapePdf(layout.Metadata[i])}) Tj ET");
+            currentY -= 20.0 + (layout.Metadata.Count - 1) * 11.0;
+
+            if (layout.Kpis.Count > 0)
             {
-                currentY -= 20.0;
-            }
-
-            // Report Title
-            sb.AppendLine("BT");
-            sb.AppendLine("/F2 16 Tf");
-            sb.AppendLine("0.08 0.12 0.2 rg");
-            sb.AppendLine($"{leftMargin:F0} {currentY:F0} Td ({EscapePdf(doc.Title)}) Tj");
-            sb.AppendLine("ET");
-
-            currentY -= 14.0;
-
-            // Subtitle & Meta Line
-            sb.AppendLine("BT");
-            sb.AppendLine("/F1 8.5 Tf");
-            sb.AppendLine("0.4 0.45 0.5 rg");
-            string metaLine = string.IsNullOrWhiteSpace(doc.Subtitle)
-                ? $"Generated: {doc.GeneratedAt:yyyy-MM-dd HH:mm:ss} UTC   |   Doc ID: {doc.ReportId}"
-                : $"{doc.Subtitle}   |   Generated: {doc.GeneratedAt:yyyy-MM-dd HH:mm:ss} UTC   |   Doc ID: {doc.ReportId}";
-            sb.AppendLine($"{leftMargin:F0} {currentY:F0} Td ({EscapePdf(metaLine)}) Tj");
-            sb.AppendLine("ET");
-
-            currentY -= 20.0;
-
-            // 3. KPI BENTO CARDS (if present)
-            if (doc.Kpis != null && doc.Kpis.Count > 0)
-            {
-                int kpiCount = Math.Min(4, doc.Kpis.Count);
+                int kpiCount = layout.Kpis.Count;
                 double gap = 10.0;
                 double cardW = (tableWidth - (gap * (kpiCount - 1))) / kpiCount;
-                double cardH = 50.0;
+                double cardH = layout.KpiHeight;
 
                 for (int k = 0; k < kpiCount; k++)
                 {
                     var kpi = doc.Kpis[k];
+                    var lines = layout.Kpis[k];
                     double cx = leftMargin + k * (cardW + gap);
                     double cy = currentY - cardH;
 
-                    // Card Background & Border (Tailwind bg-white / rounded-xl / border-slate-200)
                     sb.AppendLine($"0.98 0.98 0.99 rg {cx:F0} {cy:F0} {cardW:F0} {cardH:F0} re f");
                     sb.AppendLine($"0.88 0.90 0.93 RG 0.75 w {cx:F0} {cy:F0} {cardW:F0} {cardH:F0} re S");
-
-                    // Label (7pt Slate 500)
-                    sb.AppendLine($"BT /F2 6.5 Tf 0.45 0.5 0.55 rg {cx + 8:F0} {cy + 36:F0} Td ({EscapePdf(kpi.Label)}) Tj ET");
-
-                    // Value (15pt Slate 900 Bold)
-                    sb.AppendLine($"BT /F2 14 Tf 0.1 0.15 0.2 rg {cx + 8:F0} {cy + 18:F0} Td ({EscapePdf(kpi.Value)}) Tj ET");
-
-                    // Change / Badge Indicator (Green / Amber pill)
-                    if (!string.IsNullOrEmpty(kpi.ChangeText))
+                    double y = currentY - 14.0;
+                    foreach (var line in lines.Label)
                     {
-                        bool isPos = kpi.IsPositive ?? true;
-                        if (isPos)
-                            sb.AppendLine($"BT /F2 7 Tf 0.05 0.6 0.35 rg {cx + 8:F0} {cy + 7:F0} Td ({EscapePdf(kpi.ChangeText)}) Tj ET");
-                        else
-                            sb.AppendLine($"BT /F2 7 Tf 0.85 0.15 0.25 rg {cx + 8:F0} {cy + 7:F0} Td ({EscapePdf(kpi.ChangeText)}) Tj ET");
+                        sb.AppendLine($"BT /F2 6.5 Tf 0.45 0.5 0.55 rg {cx + 8:F1} {y:F1} Td ({EscapePdf(line)}) Tj ET");
+                        y -= 9.0;
                     }
-
-                    if (!string.IsNullOrEmpty(kpi.Subtext))
+                    y -= 9.0;
+                    foreach (var line in lines.Value)
                     {
-                        sb.AppendLine($"BT /F1 6.5 Tf 0.5 0.55 0.6 rg {cx + cardW - 65:F0} {cy + 7:F0} Td ({EscapePdf(kpi.Subtext)}) Tj ET");
+                        sb.AppendLine($"BT /F2 14 Tf 0.1 0.15 0.2 rg {cx + 8:F1} {y:F1} Td ({EscapePdf(line)}) Tj ET");
+                        y -= 16.0;
+                    }
+                    y += 5.0;
+                    foreach (var line in lines.Change)
+                    {
+                        string color = kpi.IsPositive ?? true ? "0.05 0.6 0.35" : "0.85 0.15 0.25";
+                        sb.AppendLine($"BT /F2 7 Tf {color} rg {cx + 8:F1} {y:F1} Td ({EscapePdf(line)}) Tj ET");
+                        y -= 9.0;
+                    }
+                    foreach (var line in lines.Subtext)
+                    {
+                        sb.AppendLine($"BT /F1 6.5 Tf 0.5 0.55 0.6 rg {cx + 8:F1} {y:F1} Td ({EscapePdf(line)}) Tj ET");
+                        y -= 9.0;
                     }
                 }
-
                 currentY -= (cardH + 18.0);
             }
         }
@@ -312,24 +315,17 @@ public static class PdfReportService
             // Compact Header for Page 2+
             sb.AppendLine($"{accent.R:F3} {accent.G:F3} {accent.B:F3} rg {leftMargin:F0} {currentY:F0} {tableWidth:F0} 2 re f");
             currentY -= 14.0;
-            sb.AppendLine($"BT /F2 9 Tf 0.2 0.25 0.35 rg {leftMargin:F0} {currentY:F0} Td ({EscapePdf(doc.Title)} [Continued - Page {pageNumber} of {totalPages}]) Tj ET");
+            foreach (var line in layout.ContinuedTitle)
+            {
+                sb.AppendLine($"BT /F2 9 Tf 0.2 0.25 0.35 rg {leftMargin:F1} {currentY:F1} Td ({EscapePdf(line)}) Tj ET");
+                currentY -= 12.0;
+            }
+            sb.AppendLine($"BT /F2 9 Tf 0.2 0.25 0.35 rg {leftMargin:F1} {currentY:F1} Td ([Continued - Page {pageNumber} of {totalPages}]) Tj ET");
             currentY -= 16.0;
         }
 
         // 4. DATA TABLE
-        // Compute column widths based on weights
-        double totalWeight = 0;
-        foreach (var col in doc.Columns) totalWeight += Math.Max(0.1, col.WidthWeight);
-        if (totalWeight <= 0) totalWeight = 1.0;
-
-        var colWidths = new List<double>();
-        foreach (var col in doc.Columns)
-        {
-            colWidths.Add(tableWidth * (col.WidthWeight / totalWeight));
-        }
-
         // Table Header Band
-        double thHeight = 22.0;
         sb.AppendLine($"{accent.R:F3} {accent.G:F3} {accent.B:F3} rg {leftMargin:F0} {currentY - thHeight:F0} {tableWidth:F0} {thHeight:F0} re f");
 
         double colCursor = leftMargin;
@@ -337,123 +333,60 @@ public static class PdfReportService
         {
             var col = doc.Columns[c];
             double cw = colWidths[c];
-            double tx = col.Alignment switch
+            for (int line = 0; line < headerLines[c].Count; line++)
             {
-                PdfReportAlignment.Right => colCursor + cw - 8.0 - (col.Header.Length * 4.5),
-                PdfReportAlignment.Center => colCursor + (cw / 2.0) - (col.Header.Length * 2.2),
-                _ => colCursor + 8.0
-            };
-
-            sb.AppendLine($"BT /F2 8 Tf 1.0 1.0 1.0 rg {tx:F0} {currentY - 14:F0} Td ({EscapePdf(col.Header)}) Tj ET");
+                string value = headerLines[c][line];
+                double tx = TextX(col.Alignment, colCursor, cw, value, 8.0);
+                sb.AppendLine($"BT /F2 8 Tf 1.0 1.0 1.0 rg {tx:F1} {currentY - 14 - 10 * line:F1} Td ({EscapePdf(value)}) Tj ET");
+            }
             colCursor += cw;
         }
 
         currentY -= thHeight;
 
         // Table Rows
-        double rowH = 19.0;
-        for (int r = 0; r < slice.RowCount; r++)
+        foreach (var row in slice.Rows)
         {
-            int rowIdx = slice.StartRowIndex + r;
-            if (rowIdx >= doc.Rows.Count) break;
-            var row = doc.Rows[rowIdx];
-
-            // Zebra Striping (Even rows get soft Slate 50 background #f8fafc)
-            if (rowIdx % 2 == 1)
-            {
+            double rowH = row.Height;
+            if (row.IsSummary)
+                sb.AppendLine($"0.94 0.96 0.98 rg {leftMargin:F0} {currentY - rowH:F0} {tableWidth:F0} {rowH:F0} re f");
+            else if (row.RowIndex % 2 == 1)
                 sb.AppendLine($"0.97 0.98 0.99 rg {leftMargin:F0} {currentY - rowH:F0} {tableWidth:F0} {rowH:F0} re f");
-            }
-
-            // Bottom Border Line for row
             sb.AppendLine($"0.9 0.92 0.95 RG 0.5 w {leftMargin:F0} {currentY - rowH:F0} m {rightMargin:F0} {currentY - rowH:F0} l S");
-
             colCursor = leftMargin;
             for (int c = 0; c < doc.Columns.Count; c++)
             {
                 var col = doc.Columns[c];
                 double cw = colWidths[c];
-                string cellVal = c < row.Cells.Count ? row.Cells[c] : string.Empty;
-
-                if (col.IsBadge && !string.IsNullOrWhiteSpace(cellVal))
+                for (int line = 0; line < row.Count && row.Start + line < row.Lines[c].Count; line++)
                 {
-                    // Draw Tailwind Badge Pill
-                    double bw = Math.Min(cw - 12.0, Math.Max(38.0, cellVal.Length * 5.2 + 10.0));
-                    double bh = 12.0;
-                    double bx = colCursor + (cw - bw) / 2.0;
-                    double by = currentY - 15.0;
-
-                    // Tone resolution
-                    string tone = col.BadgeTone?.ToLowerInvariant() ?? InferTone(cellVal);
-                    var (fillR, fillG, fillB, textR, textG, textB) = GetBadgeColors(tone);
-
-                    sb.AppendLine($"{fillR:F2} {fillG:F2} {fillB:F2} rg {bx:F0} {by:F0} {bw:F0} {bh:F0} re f");
-                    sb.AppendLine($"BT /F2 6.5 Tf {textR:F2} {textG:F2} {textB:F2} rg {bx + 4:F0} {by + 3:F0} Td ({EscapePdf(cellVal)}) Tj ET");
-                }
-                else
-                {
-                    // Regular Text
-                    double textY = currentY - 13.0;
-                    double tx = col.Alignment switch
+                    string value = row.Lines[c][row.Start + line];
+                    double size = row.IsSummary ? 8.0 : col.IsBadge ? 6.5 : 7.5;
+                    double textY = currentY - (row.IsSummary ? 15.0 : 13.0) - 10.0 * line;
+                    double tx = TextX(col.Alignment, colCursor, cw, value, size);
+                    if (col.IsBadge && !row.IsSummary && !string.IsNullOrWhiteSpace(value))
                     {
-                        PdfReportAlignment.Right => colCursor + cw - 8.0 - (cellVal.Length * 4.8),
-                        PdfReportAlignment.Center => colCursor + (cw / 2.0) - (cellVal.Length * 2.4),
-                        _ => colCursor + 8.0
-                    };
-
-                    sb.AppendLine($"BT /F1 7.5 Tf 0.15 0.2 0.25 rg {tx:F0} {textY:F0} Td ({EscapePdf(cellVal)}) Tj ET");
+                        string original = string.Concat(row.Lines[c]);
+                        var (fr, fg, fb, tr, tg, tb) = GetBadgeColors(col.BadgeTone?.ToLowerInvariant() ?? InferTone(original));
+                        double badgeWidth = Math.Min(cw - 8.0, TextWidth(value, size) + 8.0);
+                        sb.AppendLine($"{fr:F2} {fg:F2} {fb:F2} rg {tx - 4:F1} {textY - 2:F1} {badgeWidth:F1} 9 re f");
+                        sb.AppendLine($"BT /F2 6.5 Tf {tr:F2} {tg:F2} {tb:F2} rg {tx:F1} {textY:F1} Td ({EscapePdf(value)}) Tj ET");
+                    }
+                    else
+                        sb.AppendLine($"BT /{(row.IsSummary ? "F2" : "F1")} {size:F1} Tf 0.15 0.2 0.25 rg {tx:F1} {textY:F1} Td ({EscapePdf(value)}) Tj ET");
                 }
-
                 colCursor += cw;
             }
-
             currentY -= rowH;
-        }
-
-        // 5. SUMMARY ROW (if configured and on last page)
-        if (slice.HasSummaryOnThisPage && doc.SummaryRow != null)
-        {
-            double sumH = 22.0;
-            sb.AppendLine($"0.94 0.96 0.98 rg {leftMargin:F0} {currentY - sumH:F0} {tableWidth:F0} {sumH:F0} re f");
-            sb.AppendLine($"0.6 0.65 0.75 RG 1 w {leftMargin:F0} {currentY:F0} m {rightMargin:F0} {currentY:F0} l S");
-            sb.AppendLine($"0.6 0.65 0.75 RG 1.5 w {leftMargin:F0} {currentY - sumH:F0} m {rightMargin:F0} {currentY - sumH:F0} l S");
-
-            colCursor = leftMargin;
-            for (int c = 0; c < doc.Columns.Count; c++)
-            {
-                var col = doc.Columns[c];
-                double cw = colWidths[c];
-                string cellVal = c < doc.SummaryRow.Count ? doc.SummaryRow[c] : string.Empty;
-
-                if (!string.IsNullOrWhiteSpace(cellVal))
-                {
-                    double tx = col.Alignment switch
-                    {
-                        PdfReportAlignment.Right => colCursor + cw - 8.0 - (cellVal.Length * 5.0),
-                        PdfReportAlignment.Center => colCursor + (cw / 2.0) - (cellVal.Length * 2.5),
-                        _ => colCursor + 8.0
-                    };
-
-                    sb.AppendLine($"BT /F2 8 Tf 0.08 0.12 0.2 rg {tx:F0} {currentY - 15:F0} Td ({EscapePdf(cellVal)}) Tj ET");
-                }
-                colCursor += cw;
-            }
-
-            currentY -= sumH;
         }
 
         // 6. FOOTER & VERIFICATION SEAL
         double footerY = 32.0;
-        sb.AppendLine($"0.85 0.88 0.9 RG 0.5 w {leftMargin:F0} {footerY + 12:F0} m {rightMargin:F0} {footerY + 12:F0} l S");
-
-        // Footer Text (dynamic)
-        sb.AppendLine("BT");
-        sb.AppendLine("/F1 6.5 Tf");
-        sb.AppendLine("0.45 0.5 0.55 rg");
-        string footerLeft = string.IsNullOrWhiteSpace(doc.Tagline)
-            ? $"Report: {doc.ReportId}"
-            : $"{doc.Tagline}  |  Report: {doc.ReportId}";
-        sb.AppendLine($"{leftMargin:F0} {footerY:F0} Td ({EscapePdf(footerLeft)}) Tj");
-        sb.AppendLine("ET");
+        bool showSeal = doc.ShowAttestationSeal && !string.IsNullOrEmpty(doc.Sha256Seal);
+        double footerTop = footerY + (layout.Footer.Count - 1) * 9.0;
+        sb.AppendLine($"0.85 0.88 0.9 RG 0.5 w {leftMargin:F0} {footerTop + (showSeal ? 21 : 12):F0} m {rightMargin:F0} {footerTop + (showSeal ? 21 : 12):F0} l S");
+        for (int i = 0; i < layout.Footer.Count; i++)
+            sb.AppendLine($"BT /F1 6.5 Tf 0.45 0.5 0.55 rg {leftMargin:F1} {footerTop - 9 * i:F1} Td ({EscapePdf(layout.Footer[i])}) Tj ET");
 
         // Page Number
         sb.AppendLine("BT");
@@ -464,13 +397,14 @@ public static class PdfReportService
         sb.AppendLine("ET");
 
         // SHA-256 Tamper-Evident Seal Badge
-        if (doc.ShowAttestationSeal && !string.IsNullOrEmpty(doc.Sha256Seal))
+        if (showSeal)
         {
-            string shortHash = doc.Sha256Seal.Length > 16 ? doc.Sha256Seal[..16] : doc.Sha256Seal;
+            string seal = doc.Sha256Seal!;
+            string shortHash = seal.Length > 16 ? seal[..16] : seal;
             sb.AppendLine("BT");
             sb.AppendLine("/F5 6 Tf");
             sb.AppendLine("0.3 0.4 0.5 rg");
-            sb.AppendLine($"{leftMargin + 220:F0} {footerY:F0} Td ({EscapePdf($"SHA-256 SEAL: {shortHash}...")}) Tj");
+            sb.AppendLine($"{leftMargin:F0} {footerTop + 9:F0} Td ({EscapePdf($"SHA-256 SEAL: {shortHash}...")}) Tj");
             sb.AppendLine("ET");
         }
 
@@ -492,6 +426,155 @@ public static class PdfReportService
         }
 
         return sb.ToString();
+    }
+
+    private static List<double> ColumnWidths(PdfBrandedReportDocument doc, double tableWidth)
+    {
+        var weights = new List<double>();
+        double total = 0;
+        foreach (var column in doc.Columns)
+        {
+            if (double.IsNaN(column.WidthWeight) || double.IsInfinity(column.WidthWeight))
+                throw new ArgumentException("Column widths must be finite.");
+            double weight = Math.Max(0.1, column.WidthWeight);
+            weights.Add(weight);
+            total += weight;
+        }
+        var widths = new List<double>();
+        foreach (var weight in weights)
+        {
+            double width = tableWidth * weight / total;
+            if (width < 25.0)
+                throw new ArgumentException("A report column is too narrow to display text.");
+            widths.Add(width);
+        }
+        return widths;
+    }
+
+    private static ReportHeaderLayout CreateHeaderLayout(PdfBrandedReportDocument doc, double width)
+    {
+        var result = new ReportHeaderLayout();
+        bool hasOrg = !string.IsNullOrWhiteSpace(doc.OrganizationName);
+        bool hasEnvironment = !string.IsNullOrWhiteSpace(doc.Environment);
+        double half = (width - 10.0) / 2.0;
+        if (hasOrg) result.Organization = Wrap(doc.OrganizationName, hasEnvironment ? half : width, 10.0);
+        if (hasEnvironment)
+        {
+            double limit = hasOrg ? half : width;
+            result.Environment = Wrap(doc.Environment, limit - 16.0, 7.0);
+            result.EnvironmentWidth = 50.0;
+            foreach (var line in result.Environment)
+                result.EnvironmentWidth = Math.Max(result.EnvironmentWidth, TextWidth(line, 7.0) + 16.0);
+        }
+        if (hasOrg || hasEnvironment)
+            result.OrganizationHeight = 20.0 + (Math.Max(result.Organization.Count, result.Environment.Count) - 1) * 11.0;
+        result.Title = Wrap(doc.Title, width, 16.0);
+        result.ContinuedTitle = Wrap(doc.Title, width, 9.0);
+        string metadata = string.IsNullOrWhiteSpace(doc.Subtitle)
+            ? $"Generated: {doc.GeneratedAt:yyyy-MM-dd HH:mm:ss} UTC   |   Doc ID: {doc.ReportId}"
+            : $"{doc.Subtitle}   |   Generated: {doc.GeneratedAt:yyyy-MM-dd HH:mm:ss} UTC   |   Doc ID: {doc.ReportId}";
+        result.Metadata = Wrap(metadata, width, 8.5);
+        string footer = string.IsNullOrWhiteSpace(doc.Tagline)
+            ? $"Report: {doc.ReportId}"
+            : $"{doc.Tagline}  |  Report: {doc.ReportId}";
+        result.Footer = Wrap(footer, width - 80.0, 6.5);
+
+        int count = Math.Min(4, doc.Kpis?.Count ?? 0);
+        if (count > 0)
+        {
+            double cardWidth = (width - 10.0 * (count - 1)) / count;
+            for (int i = 0; i < count; i++)
+            {
+                var kpi = doc.Kpis![i];
+                var lines = new KpiLines
+                {
+                    Label = Wrap(kpi.Label, cardWidth - 16.0, 6.5),
+                    Value = Wrap(kpi.Value, cardWidth - 16.0, 14.0),
+                    Change = string.IsNullOrEmpty(kpi.ChangeText) ? new() : Wrap(kpi.ChangeText, cardWidth - 16.0, 7.0),
+                    Subtext = string.IsNullOrEmpty(kpi.Subtext) ? new() : Wrap(kpi.Subtext, cardWidth - 16.0, 6.5)
+                };
+                result.Kpis.Add(lines);
+                double height = 14.0 + lines.Label.Count * 9.0 + 9.0
+                    + (lines.Value.Count - 1) * 16.0
+                    + (lines.Change.Count > 0 ? 11.0 + (lines.Change.Count - 1) * 9.0 : 0.0)
+                    + (lines.Subtext.Count > 0 ? (lines.Change.Count > 0 ? 9.0 : 11.0) + (lines.Subtext.Count - 1) * 9.0 : 0.0)
+                    + 7.0;
+                result.KpiHeight = Math.Max(result.KpiHeight, height);
+            }
+        }
+        return result;
+    }
+
+    // Conservative Helvetica/Helvetica-Bold glyph widths keep text within its column.
+    private static double TextWidth(string text, double size)
+    {
+        double width = 0;
+        foreach (char c in text)
+        {
+            double em = c switch
+            {
+                ' ' => 0.278,
+                'W' => 0.944,
+                'M' => 0.833,
+                'm' => 0.889,
+                'w' => 0.778,
+                >= 'A' and <= 'Z' => 0.778,
+                >= 'a' and <= 'z' => 0.611,
+                >= '0' and <= '9' => 0.556,
+                '%' => 0.889,
+                '@' => 1.05,
+                >= '!' and <= '~' => 0.75,
+                _ => 1.1
+            };
+            width += em * size;
+        }
+        return width;
+    }
+
+    private static List<string> Wrap(string? text, double width, double size)
+    {
+        var lines = new List<string>();
+        text ??= string.Empty;
+        int start = 0;
+        while (start < text.Length)
+        {
+            int end = start;
+            int lastSpace = -1;
+            while (end < text.Length && text[end] != '\r' && text[end] != '\n' &&
+                   TextWidth(text.Substring(start, end - start + 1), size) <= width)
+            {
+                if (text[end] == ' ') lastSpace = end + 1;
+                end++;
+            }
+            if (end < text.Length && text[end] != '\r' && text[end] != '\n' && lastSpace > start)
+                end = lastSpace;
+            if (end == start && text[end] != '\r' && text[end] != '\n')
+                throw new ArgumentException("A report column is too narrow to display a character.");
+            lines.Add(text.Substring(start, end - start));
+            start = end;
+            if (start < text.Length && text[start] == '\r') start++;
+            if (start < text.Length && text[start] == '\n') start++;
+        }
+        if (lines.Count == 0) lines.Add(string.Empty);
+        return lines;
+    }
+
+    private static int MaxLines(List<List<string>> cells)
+    {
+        int max = 1;
+        foreach (var lines in cells) max = Math.Max(max, lines.Count);
+        return max;
+    }
+
+    private static double TextX(PdfReportAlignment alignment, double left, double width, string text, double size)
+    {
+        double textWidth = TextWidth(text, size);
+        return alignment switch
+        {
+            PdfReportAlignment.Right => left + width - 8.0 - textWidth,
+            PdfReportAlignment.Center => left + (width - textWidth) / 2.0,
+            _ => left + 8.0
+        };
     }
 
     private static string InferTone(string text)
@@ -524,10 +607,41 @@ public static class PdfReportService
 
     private sealed class ReportPageSlice
     {
-        public int StartRowIndex { get; set; }
-        public int RowCount { get; set; }
         public bool IsFirstPage { get; set; }
-        public bool HasSummaryOnThisPage { get; set; }
+        public double Available { get; set; }
+        public List<ReportRowSlice> Rows { get; } = new();
+    }
+
+    private sealed class ReportHeaderLayout
+    {
+        public List<string> Organization { get; set; } = new();
+        public List<string> Environment { get; set; } = new();
+        public double EnvironmentWidth { get; set; }
+        public double OrganizationHeight { get; set; }
+        public List<string> Title { get; set; } = new();
+        public List<string> ContinuedTitle { get; set; } = new();
+        public List<string> Metadata { get; set; } = new();
+        public List<string> Footer { get; set; } = new();
+        public List<KpiLines> Kpis { get; } = new();
+        public double KpiHeight { get; set; } = 50.0;
+    }
+
+    private sealed class KpiLines
+    {
+        public List<string> Label { get; set; } = new();
+        public List<string> Value { get; set; } = new();
+        public List<string> Change { get; set; } = new();
+        public List<string> Subtext { get; set; } = new();
+    }
+
+    private sealed class ReportRowSlice
+    {
+        public List<List<string>> Lines { get; set; } = new();
+        public int Start { get; set; }
+        public int Count { get; set; }
+        public double Height { get; set; }
+        public bool IsSummary { get; set; }
+        public int RowIndex { get; set; }
     }
 }
 

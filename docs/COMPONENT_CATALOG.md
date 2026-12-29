@@ -1712,6 +1712,8 @@ Rich media card with 16:9 aspect ratio image header, category badges, author ava
 
 Service feature card with gradient background icon, bold headline, and subtle hover scale.
 
+The action footer appears only when `OnClick` is supplied and `LinkText` is not blank. React and Expo use the same rule with `onClick` and `linkText`; supplying a callback keeps the default "Explore feature" label.
+
 #### Parameters & Settings
 
 | Parameter | Type | Default | Description |

@@ -1,14 +1,17 @@
 @namespace BlazorTwUI.Components.UI
 @implements IAsyncDisposable
 
-<div class="relative w-full overflow-hidden rounded-2xl group select-none shadow-md border border-slate-200/80 dark:border-slate-800 @Class"
+<div role="region"
+     aria-roledescription="carousel"
+     aria-label="@(string.IsNullOrWhiteSpace(AriaLabel) ? "Carousel" : AriaLabel)"
+     class="relative w-full overflow-hidden rounded-2xl group select-none shadow-md border border-slate-200/80 dark:border-slate-800 @Class"
      @onmouseenter="() => _isHovered = true"
      @onmouseleave="() => _isHovered = false">
     
     <!-- Slides Viewport -->
     <div class="relative w-full h-64 sm:h-80 md:h-96 flex transition-transform duration-500 ease-out"
          style="transform: translateX(-@(ActiveIndex * 100)%);">
-        <CascadingValue Value="this" IsFixed="true">
+        <CascadingValue Value="CurrentSlideContext">
             @ChildContent
         </CascadingValue>
     </div>
@@ -18,18 +21,18 @@
     {
         <button type="button"
                 @onclick="PrevSlide"
-                class="absolute left-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/40 hover:bg-black/60 text-white backdrop-blur-md flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 focus:outline-none"
+                class="absolute left-3 top-1/2 -translate-y-1/2 h-11 w-11 rounded-full bg-black/40 hover:bg-black/60 text-white backdrop-blur-md flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 aria-label="Previous slide">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <svg aria-hidden="true" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
         </button>
 
         <button type="button"
                 @onclick="NextSlide"
-                class="absolute right-3 top-1/2 -translate-y-1/2 w-9 h-9 sm:w-10 sm:h-10 rounded-full bg-black/40 hover:bg-black/60 text-white backdrop-blur-md flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 focus:outline-none"
+                class="absolute right-3 top-1/2 -translate-y-1/2 h-11 w-11 rounded-full bg-black/40 hover:bg-black/60 text-white backdrop-blur-md flex items-center justify-center transition-all opacity-0 group-hover:opacity-100 focus:opacity-100 focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
                 aria-label="Next slide">
-            <svg class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
+            <svg aria-hidden="true" class="w-5 h-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
             </svg>
         </button>
@@ -44,8 +47,12 @@
                 var idx = i;
                 <button type="button"
                         @onclick="() => GoToSlide(idx)"
-                        class="h-2 rounded-full transition-all focus:outline-none @(idx == ActiveIndex ? "w-6 bg-white shadow-sm" : "w-2 bg-white/50 hover:bg-white/80")"
-                        aria-label="@($"Go to slide {idx + 1}")"></button>
+                        class="h-11 w-11 rounded-full flex items-center justify-center transition-all focus:outline-none focus-visible:ring-2 focus-visible:ring-white"
+                        aria-label="@($"Go to slide {idx + 1}")"
+                        aria-current="@(idx == ActiveIndex ? "true" : null)">
+                    <span aria-hidden="true"
+                          class="block h-2 rounded-full transition-all @(idx == ActiveIndex ? "w-6 bg-white shadow-sm" : "w-2 bg-white/50 group-hover:bg-white/80")"></span>
+                </button>
             }
         </div>
     }
@@ -60,16 +67,49 @@
     [Parameter] public bool ShowArrows { get; set; } = true;
     [Parameter] public bool ShowIndicators { get; set; } = true;
     [Parameter] public string? Class { get; set; }
+    [Parameter] public string? AriaLabel { get; set; }
 
     public int TotalSlides { get; private set; }
     private bool _isHovered;
     private PeriodicTimer? _timer;
     private CancellationTokenSource? _cts;
+    private readonly List<Guid> _slideIds = [];
+    private bool _disposed;
 
-    public void RegisterSlide()
+    private SlideContext CurrentSlideContext => new(this, ActiveIndex, _slideIds.ToArray());
+
+    public sealed record SlideContext(TwCarousel Carousel, int ActiveIndex, Guid[] SlideIds);
+
+    public int RegisterSlide(Guid id)
     {
+        var existingIndex = _slideIds.IndexOf(id);
+        if (existingIndex >= 0) return existingIndex;
+
+        _slideIds.Add(id);
         TotalSlides++;
-        StateHasChanged();
+        _ = InvokeAsync(StateHasChanged);
+        return TotalSlides - 1;
+    }
+
+    public void UnregisterSlide(Guid id)
+    {
+        var index = _slideIds.IndexOf(id);
+        if (index < 0) return;
+
+        _slideIds.RemoveAt(index);
+        TotalSlides = _slideIds.Count;
+
+        if (TotalSlides == 0)
+        {
+            ActiveIndex = 0;
+        }
+        else if (index < ActiveIndex || ActiveIndex >= TotalSlides)
+        {
+            ActiveIndex = Math.Clamp(ActiveIndex - (index < ActiveIndex ? 1 : 0), 0, TotalSlides - 1);
+        }
+
+        _ = ActiveIndexChanged.InvokeAsync(ActiveIndex);
+        if (!_disposed) _ = InvokeAsync(StateHasChanged);
     }
 
     protected override void OnInitialized()
@@ -101,14 +141,14 @@
     public async Task NextSlide()
     {
         if (TotalSlides == 0) return;
-        ActiveIndex = (ActiveIndex + 1) % TotalSlides;
+        ActiveIndex = ((ActiveIndex % TotalSlides) + TotalSlides + 1) % TotalSlides;
         await ActiveIndexChanged.InvokeAsync(ActiveIndex);
     }
 
     public async Task PrevSlide()
     {
         if (TotalSlides == 0) return;
-        ActiveIndex = (ActiveIndex - 1 + TotalSlides) % TotalSlides;
+        ActiveIndex = ((ActiveIndex % TotalSlides) + TotalSlides - 1) % TotalSlides;
         await ActiveIndexChanged.InvokeAsync(ActiveIndex);
     }
 
@@ -120,6 +160,7 @@
 
     public ValueTask DisposeAsync()
     {
+        _disposed = true;
         _cts?.Cancel();
         _cts?.Dispose();
         _timer?.Dispose();

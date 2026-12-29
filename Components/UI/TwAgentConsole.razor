@@ -147,7 +147,7 @@
         if (_session.IsActive) return;
         _threadId = thread.Id;
         _historyCount = thread.Messages.Count;
-        ResetSession();
+        ResetSession(thread);
     }
 
     private void OnThreadDeleted(AgentThread thread)
@@ -158,10 +158,10 @@
         if (!_session.IsActive) ResetSession();
     }
 
-    private void ResetSession()
+    private void ResetSession(AgentThread? thread = null)
     {
         _session.Changed -= OnChanged;
-        _session = new AgentRunSession(Transport ?? DefaultTransport);
+        _session = new AgentRunSession(Transport ?? DefaultTransport, thread?.StandardThreadId, thread?.CoachThreadId, thread?.Messages);
         _session.Changed += OnChanged;
         _renderedVersion = -1;
     }
@@ -196,20 +196,24 @@
         if (_session.IsActive || string.IsNullOrWhiteSpace(_prompt)) return;
 
         var prompt = _prompt;
+        var userMessage = new ThreadMessage("user", prompt);
         if (_threads is not null)
         {
             _threadId ??= _threads.Create().Id;
+            _threads.SetConversationIds(_threadId, _session.ThreadId, _session.CoachThreadId);
             _historyCount = _threads.Get(_threadId)?.Messages.Count ?? 0;
-            _threads.Append(_threadId, "user", prompt);
+            _threads.AppendMessage(_threadId, userMessage);
         }
 
-        await _session.RunAsync(prompt);
+        var priorMessageCount = _session.Messages.Count;
+        await _session.RunAsync(prompt, messageId: userMessage.Id);
 
         // Save the agent reply so the thread can be reopened later.
         if (_threads is not null && _threadId is not null)
         {
-            var reply = string.Join(" ", _session.Timeline.OfType<AgentMessage>().Where(m => m.Role != "user").Select(m => m.Content.Trim()).Where(c => c.Length > 0));
-            if (reply.Length > 0) _threads.Append(_threadId, "assistant", reply);
+            _threads.SetConversationIds(_threadId, _session.ThreadId, _session.CoachThreadId);
+            foreach (var reply in _session.Messages.Skip(priorMessageCount + 1).Where(m => m.Role == "assistant"))
+                _threads.AppendMessage(_threadId, new ThreadMessage(reply.Role, reply.Content) { Id = reply.Id });
         }
     }
 

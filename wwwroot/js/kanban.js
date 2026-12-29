@@ -1,12 +1,31 @@
 /**
  * BlazorTwUI - Universal Kanban Drag & Drop Engine
- * Unified pointer, mouse, touch, and HTML5 drag support for Desktop, iOS Safari, and Android Chrome.
+ * Pointer-based mouse, pen, and touch drag support for the workflow board.
  */
-window.BlazorKanban = {
-    instances: new Map(),
+const instances = new Map();
 
-    init: function (boardElement, dotNetHelper) {
+async function ensureStylesheet() {
+    const href = new URL('../css/kanban.css', import.meta.url).href;
+    const loaded = Array.from(document.querySelectorAll('link[rel="stylesheet"]'))
+        .some(link => link.href === href);
+    if (loaded) return;
+
+    await new Promise((resolve, reject) => {
+        const link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.href = href;
+        link.onload = resolve;
+        link.onerror = () => reject(new Error(`Kanban stylesheet failed to load: ${href}`));
+        document.head.appendChild(link);
+    });
+}
+
+const api = {
+    instances,
+
+    init: async function (boardElement, dotNetHelper) {
         if (!boardElement) return;
+        await ensureStylesheet();
 
         const boardId = boardElement.id || ('kanban-' + Math.random().toString(36).substring(2, 9));
         boardElement.id = boardId;
@@ -21,6 +40,8 @@ window.BlazorKanban = {
         let offsetX = 0;
         let offsetY = 0;
         let cardRect = null;
+        let handleForDrag = null;
+        let activePointerId = null;
 
         function clearAllColumnHighlights() {
             const cols = boardElement.querySelectorAll('[data-column-id]');
@@ -33,13 +54,21 @@ window.BlazorKanban = {
         function onPointerDown(e) {
             // Ignore non-primary clicks (right click, middle click)
             if (e.button !== undefined && e.button !== 0) return;
+            if (draggedCard) return;
 
-            // Don't drag if user clicked an interactive control inside the card
-            if (e.target.closest('button, select, option, input, textarea, a')) return;
-
-            const card = e.target.closest('.btui-kanban-card');
+            const handle = e.target.closest('.btui-kanban-handle');
+            if (!handle || handle.disabled) return;
+            const card = handle.closest('.btui-kanban-card');
             if (!card) return;
 
+            try {
+                handle.setPointerCapture(e.pointerId);
+            } catch (error) {
+                console.warn('Kanban pointer capture could not be set.', error);
+                return;
+            }
+            handleForDrag = handle;
+            activePointerId = e.pointerId;
             draggedCard = card;
             draggedCardId = card.getAttribute('data-card-id');
             cardRect = card.getBoundingClientRect();
@@ -55,9 +84,9 @@ window.BlazorKanban = {
             window.addEventListener('pointercancel', onPointerCancel);
         }
 
-        // Edge auto-scroll: a stacked (phone) layout can have the target column off screen, so dragging near the top or
-        // bottom edge scrolls the page, and the column under the finger is worked out again.
-        let autoScrollTimer = null, lastX = 0, lastY = 0;
+        // Keep adjacent lanes reachable when a drag is held at either horizontal edge.
+        const scrollContainer = boardElement.querySelector('.btui-kanban-scroll');
+        let autoScrollFrame = 0, lastX = 0, lastY = 0;
         function highlightUnder(x, y) {
             if (!activeGhost) return;
             activeGhost.style.display = 'none';
@@ -78,27 +107,33 @@ window.BlazorKanban = {
             }
         }
         function startAutoScroll() {
-            if (autoScrollTimer) return;
-            autoScrollTimer = setInterval(() => {
-                const edge = 90, max = 18;
-                let dy = 0;
-                if (lastY < edge) dy = -Math.ceil(max * (edge - lastY) / edge);
-                else if (lastY > window.innerHeight - edge) dy = Math.ceil(max * (lastY - (window.innerHeight - edge)) / edge);
-                if (dy !== 0) {
-                    window.scrollBy(0, dy);
-                    highlightUnder(lastX, lastY);
+            if (autoScrollFrame || !scrollContainer) return;
+            const step = () => {
+                if (!isPointerDragging) {
+                    autoScrollFrame = 0;
+                    return;
                 }
-            }, 16);
+                const bounds = scrollContainer.getBoundingClientRect();
+                const edge = Math.min(64, bounds.width / 4), max = 14;
+                if (lastX < bounds.left + edge) {
+                    scrollContainer.scrollLeft -= Math.ceil(max * Math.min(1, (bounds.left + edge - lastX) / edge));
+                } else if (lastX > bounds.right - edge) {
+                    scrollContainer.scrollLeft += Math.ceil(max * Math.min(1, (lastX - (bounds.right - edge)) / edge));
+                }
+                highlightUnder(lastX, lastY);
+                autoScrollFrame = requestAnimationFrame(step);
+            };
+            autoScrollFrame = requestAnimationFrame(step);
         }
         function stopAutoScroll() {
-            if (autoScrollTimer) { clearInterval(autoScrollTimer); autoScrollTimer = null; }
+            if (autoScrollFrame) { cancelAnimationFrame(autoScrollFrame); autoScrollFrame = 0; }
         }
 
         function onPointerMove(e) {
-            if (!draggedCard) return;
+            if (!draggedCard || e.pointerId !== activePointerId) return;
 
             const dist = Math.hypot(e.clientX - startX, e.clientY - startY);
-            if (!isPointerDragging && dist > 5) {
+            if (!isPointerDragging && dist >= 8) {
                 isPointerDragging = true;
 
                 // Create floating card ghost
@@ -116,6 +151,7 @@ window.BlazorKanban = {
                 document.body.appendChild(activeGhost);
 
                 draggedCard.classList.add('opacity-30', 'scale-95');
+                draggedCard.style.pointerEvents = 'none';
 
                 if (navigator.vibrate) {
                     navigator.vibrate(12);
@@ -150,7 +186,7 @@ window.BlazorKanban = {
             }
         }
 
-        function onPointerUp(e) {
+        function finishPointerDrag(commit) {
             stopAutoScroll();
             window.removeEventListener('pointermove', onPointerMove);
             window.removeEventListener('pointerup', onPointerUp);
@@ -163,91 +199,60 @@ window.BlazorKanban = {
 
             if (draggedCard) {
                 draggedCard.classList.remove('opacity-30', 'scale-95');
+                draggedCard.style.pointerEvents = '';
             }
 
-            if (isPointerDragging && draggedCardId && currentTargetColId) {
-                dotNetHelper.invokeMethodAsync('OnCardDroppedJs', draggedCardId, currentTargetColId);
+            if (commit && isPointerDragging && draggedCardId && currentTargetColId) {
+                dotNetHelper.invokeMethodAsync('OnCardDroppedJs', draggedCardId, currentTargetColId)
+                    .catch(error => console.error('Kanban pointer move callback failed.', error));
                 if (navigator.vibrate) navigator.vibrate([15, 30, 15]);
             }
 
+            if (handleForDrag && handleForDrag.hasPointerCapture?.(activePointerId)) {
+                try { handleForDrag.releasePointerCapture(activePointerId); } catch { }
+            }
             clearAllColumnHighlights();
+            handleForDrag = null;
+            activePointerId = null;
             draggedCard = null;
             draggedCardId = null;
             currentTargetColId = null;
             isPointerDragging = false;
         }
 
-        function onPointerCancel() {
-            onPointerUp();
+        function onPointerUp(e) {
+            if (e.pointerId === activePointerId) finishPointerDrag(true);
         }
 
-        // --- HTML5 DRAG & DROP FALLBACK ---
-        function onDragStart(e) {
-            const card = e.target.closest('.btui-kanban-card');
-            if (!card) return;
-
-            draggedCardId = card.getAttribute('data-card-id');
-            const col = card.closest('[data-column-id]');
-            const sourceColId = col ? col.getAttribute('data-column-id') : '';
-
-            e.dataTransfer.setData('text/plain', JSON.stringify({ cardId: draggedCardId, sourceColId }));
-            e.dataTransfer.effectAllowed = 'move';
-        }
-
-        function onDragOver(e) {
-            e.preventDefault();
-            e.dataTransfer.dropEffect = 'move';
-            const col = e.target.closest('[data-column-id]');
-            if (col) {
-                clearAllColumnHighlights();
-                col.classList.add('ring-2', 'ring-brand-500', 'bg-brand-50/50', 'dark:bg-brand-950/40');
-            }
-        }
-
-        function onDrop(e) {
-            e.preventDefault();
-            const col = e.target.closest('[data-column-id]');
-            if (!col) return;
-
-            const targetColId = col.getAttribute('data-column-id');
-            clearAllColumnHighlights();
-
-            let cardId = draggedCardId;
-            try {
-                const data = JSON.parse(e.dataTransfer.getData('text/plain') || '{}');
-                if (data.cardId) cardId = data.cardId;
-            } catch (err) { }
-
-            if (cardId && targetColId) {
-                dotNetHelper.invokeMethodAsync('OnCardDroppedJs', cardId, targetColId);
-            }
+        function onPointerCancel(e) {
+            if (e.pointerId === activePointerId) finishPointerDrag(false);
         }
 
         // Attach listeners
         boardElement.addEventListener('pointerdown', onPointerDown);
-        boardElement.addEventListener('dragstart', onDragStart);
-        boardElement.addEventListener('dragover', onDragOver);
-        boardElement.addEventListener('drop', onDrop);
 
-        this.instances.set(boardId, {
+        instances.set(boardId, {
             destroy: function () {
                 boardElement.removeEventListener('pointerdown', onPointerDown);
-                boardElement.removeEventListener('dragstart', onDragStart);
-                boardElement.removeEventListener('dragover', onDragOver);
-                boardElement.removeEventListener('drop', onDrop);
                 window.removeEventListener('pointermove', onPointerMove);
                 window.removeEventListener('pointerup', onPointerUp);
                 window.removeEventListener('pointercancel', onPointerCancel);
+                finishPointerDrag(false);
             }
         });
     },
 
     destroy: function (boardElement) {
         if (!boardElement || !boardElement.id) return;
-        const instance = this.instances.get(boardElement.id);
+        const instance = instances.get(boardElement.id);
         if (instance) {
             instance.destroy();
-            this.instances.delete(boardElement.id);
+            instances.delete(boardElement.id);
         }
     }
 };
+
+export const init = (...args) => api.init(...args);
+export const destroy = (...args) => api.destroy(...args);
+
+if (typeof window !== 'undefined') window.BlazorKanban = api;

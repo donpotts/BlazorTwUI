@@ -1,37 +1,24 @@
 @namespace BlazorTwUI.Components.UI
 
-<div class="inline-flex items-center gap-1.5 transition-all duration-150 select-none @SizeClass @ShapeClass @VariantClass @InteractiveClass @Class"
-     @onclick="HandleClickAsync">
-    @if (AvatarContent is not null)
+<div class="inline-flex items-center gap-1.5 transition-all duration-150 select-none @SizeClass @ShapeClass @VariantClass @Class">
+    @if (Selectable || OnClick.HasDelegate)
     {
-        <span class="shrink-0 -ml-1">
-            @AvatarContent
-        </span>
+        <button type="button" class="inline-flex items-center gap-1.5 @InteractiveClass" style="min-width:44px;min-height:44px"
+                aria-pressed="@(Selectable ? (Selected ? "true" : "false") : null)" @onclick="HandleClickAsync">
+            @ChipContent
+        </button>
     }
-    else if (LeadingIcon is not null)
+    else
     {
-        <span class="shrink-0 -ml-0.5">
-            @LeadingIcon
-        </span>
+        <span class="inline-flex items-center gap-1.5">@ChipContent</span>
     }
-
-    <span class="truncate">
-        @if (ChildContent is not null)
-        {
-            @ChildContent
-        }
-        else
-        {
-            @Text
-        }
-    </span>
 
     @if (Removable)
     {
         <button type="button"
                 @onclick="HandleRemoveAsync"
-                @onclick:stopPropagation="true"
-                class="shrink-0 -mr-1 p-0.5 rounded-full hover:bg-black/10 dark:hover:bg-white/20 transition-colors focus:outline-none"
+                class="shrink-0 -mr-1 inline-flex items-center justify-center rounded-full hover:bg-black/10 dark:hover:bg-white/20 transition-colors focus-visible:outline"
+                style="min-width:44px;min-height:44px"
                 aria-label="Remove chip">
             <svg class="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
@@ -41,6 +28,18 @@
 </div>
 
 @code {
+    private RenderFragment ChipContent => @<text>
+        @if (AvatarContent is not null)
+        {
+            <span class="shrink-0 -ml-1">@AvatarContent</span>
+        }
+        else if (LeadingIcon is not null)
+        {
+            <span class="shrink-0 -ml-0.5">@LeadingIcon</span>
+        }
+        <span class="truncate">@(ChildContent is not null ? ChildContent : (RenderFragment)(builder => builder.AddContent(0, Text)))</span>
+    </text>;
+
     [Parameter] public string? Text { get; set; }
     [Parameter] public RenderFragment? ChildContent { get; set; }
     [Parameter] public RenderFragment? LeadingIcon { get; set; }

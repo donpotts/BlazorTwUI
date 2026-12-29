@@ -1,6 +1,7 @@
 #nullable enable
 using System;
 using System.Collections.Generic;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Security.Cryptography;
@@ -16,13 +17,32 @@ namespace BlazorTwUI.Services;
 /// Supports generation, flattening, multi-document combination, diagonal watermarking,
 /// legal Bates numbering sequences, cryptographic SHA-256 attestation, and Minimal API integration.
 /// </summary>
-public static class PdfEngineService
+#if MYUI_PDF
+internal static partial class PdfEngineService
+#else
+public static partial class PdfEngineService
+#endif
 {
     /// <summary>
     /// Generates raw binary PDF 1.4 stream from a document model.
     /// </summary>
-    public static byte[] GeneratePdfBytes(PdfContractDocument doc, bool isFlattened = false)
+    public static byte[] GeneratePdfBytes(PdfContractDocument doc, bool isFlattened = false) =>
+        GeneratePdfBytes(doc, isFlattened, null);
+
+    public static byte[] GeneratePdfBytes(PdfContractDocument doc, bool isFlattened, int? maxPages)
     {
+        var culture = CultureInfo.CurrentCulture;
+        try
+        {
+            CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
+            return GeneratePdfBytesInvariant(doc, isFlattened, maxPages);
+        }
+        finally { CultureInfo.CurrentCulture = culture; }
+    }
+
+    private static byte[] GeneratePdfBytesInvariant(PdfContractDocument doc, bool isFlattened, int? maxPages)
+    {
+        if (maxPages is <= 0) throw new ArgumentOutOfRangeException(nameof(maxPages));
         using var ms = new MemoryStream();
         var objectOffsets = new List<long>();
 
@@ -36,7 +56,8 @@ public static class PdfEngineService
         WriteAscii("%PDF-1.4\n");
         ms.Write(new byte[] { 0x25, 0xE2, 0xE3, 0xCF, 0xD3, 0x0A }, 0, 6);
 
-        int totalPages = Math.Max(1, doc.Pages.Count);
+        var pages = LayoutPages(doc, maxPages);
+        int totalPages = pages.Count;
 
         // Calculate dynamic object numbers:
         // Obj 1: Catalog
@@ -64,11 +85,12 @@ public static class PdfEngineService
         // Page Objects & Content Streams
         for (int i = 0; i < totalPages; i++)
         {
-            var pageModel = i < doc.Pages.Count ? doc.Pages[i] : new PdfContractPage { PageNumber = i + 1, Title = doc.Title };
-            var pageFields = doc.Fields.FindAll(f => f.Page == (i + 1));
+            var layout = pages[i];
+            var pageModel = layout.Page;
+            var pageFields = layout.Fields;
             var dims = PdfPageDimensions.FromPageSize(pageModel.PageSize != PdfPageSize.Letter ? pageModel.PageSize : doc.DefaultPageSize);
 
-            string pageContent = BuildPageContentStream(doc, pageModel, pageFields, i + 1, totalPages, dims, isFlattened || doc.IsFlattened);
+            string pageContent = BuildPageContentStream(doc, layout, i + 1, totalPages, dims, isFlattened || doc.IsFlattened);
             byte[] streamBytes = Encoding.UTF8.GetBytes(pageContent);
 
             int pageObjNum = 3 + i * 2;
@@ -213,56 +235,10 @@ public static class PdfEngineService
     }
 
     /// <summary>
-    /// Applies permanent cryptographic sealing and computes SHA-256 attestation digest.
-    /// </summary>
-    public static void SealDocument(PdfContractDocument doc, string? signerIp = null)
-    {
-        var payloadToHash = $"{doc.DocumentId}:{doc.Title}:{DateTime.UtcNow:O}:{doc.Fields.Count}:{doc.Pages.Count}";
-        using var sha = SHA256.Create();
-        var hashBytes = sha.ComputeHash(Encoding.UTF8.GetBytes(payloadToHash));
-        doc.Sha256Fingerprint = Convert.ToHexString(hashBytes).ToLowerInvariant();
-
-        doc.CertificateId = $"CERT-{DateTime.UtcNow.Year}-ESIGN-{Random.Shared.Next(10000, 99999)}";
-        doc.SealedAtUtc = DateTime.UtcNow;
-        if (!string.IsNullOrWhiteSpace(signerIp)) doc.SignerIp = signerIp;
-        doc.Status = "Executed & Sealed";
-        doc.IsSealed = true;
-        doc.IsReadOnly = true;
-    }
-
-    /// <summary>
     /// Permanently flattens active form fields, burning them into immutable vector graphics.
     /// </summary>
     public static void FlattenDocument(PdfContractDocument doc)
     {
-        // Populate any blank fields with dynamic executed values
-        foreach (var f in doc.Fields)
-        {
-            if (string.IsNullOrWhiteSpace(f.Value))
-            {
-                string signer = !string.IsNullOrWhiteSpace(f.SignerName)
-                    ? f.SignerName
-                    : (!string.IsNullOrWhiteSpace(doc.Author) ? doc.Author : "Signer");
-
-                string initials = string.Concat(signer.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(w => char.ToUpperInvariant(w[0])));
-                if (string.IsNullOrEmpty(initials)) initials = "OK";
-
-                f.Value = f.Type switch
-                {
-                    PdfFieldType.SignHere => signer,
-                    PdfFieldType.InitialHere => initials,
-                    PdfFieldType.DateTimeStamp => DateTime.UtcNow.ToString("yyyy-MM-dd HH:mm:ss 'UTC'"),
-                    PdfFieldType.Checkbox => "true",
-                    _ => !string.IsNullOrEmpty(f.Placeholder) ? f.Placeholder : (!string.IsNullOrEmpty(f.Label) ? f.Label : "Completed")
-                };
-                if (f.Type == PdfFieldType.SignHere && !f.SignedAt.HasValue)
-                {
-                    f.SignedAt = DateTime.UtcNow;
-                    f.SignerName = f.Value;
-                }
-            }
-        }
-
         doc.IsFlattened = true;
         doc.IsReadOnly = true;
         doc.FlattenedAtUtc = DateTime.UtcNow;
@@ -283,15 +259,140 @@ public static class PdfEngineService
     // =========================================================================
     // CONTENT STREAM BUILDER
     // =========================================================================
+    private sealed class PageLayout(PdfContractPage page, List<PdfContractField> fields)
+    {
+        public PdfContractPage Page { get; } = page;
+        public List<PdfContractField> Fields { get; } = fields;
+        public List<(string Text, double Y, bool Heading)> Lines { get; } = new();
+        public double EndY { get; set; }
+    }
+
+    public static int GetRenderedPageCount(PdfContractDocument doc) => LayoutPages(doc).Count;
+
+    private static int CardLabelLimit(double cardWidth) => Math.Min(28, (int)((cardWidth - 20) / 7.35));
+
+    private static int CardValueLimit(PdfContractField field, double cardWidth) =>
+        Math.Min(36, (int)((cardWidth - 24) /
+            (field.Type == PdfFieldType.SignHere || field.Type == PdfFieldType.InitialHere ? 14.7 : 9.45)));
+
+    private static bool FieldNeedsDetails(PdfContractField field, double pageWidth)
+    {
+        double cardWidth = (pageWidth - 130) / 2;
+        return (field.Label?.Length ?? 0) > CardLabelLimit(cardWidth) ||
+               (field.Value?.Length ?? 0) > CardValueLimit(field, cardWidth) ||
+               (field.Type == PdfFieldType.Checkbox &&
+                WrapText((string.IsNullOrWhiteSpace(field.Placeholder) ? field.Label : field.Placeholder) ?? "",
+                    (int)((cardWidth - 36) / 7.56)).Count > 3);
+    }
+
+    private static List<PageLayout> LayoutPages(PdfContractDocument doc, int? maxPages = null)
+    {
+        const int fieldsPerPage = 14;
+        var result = new List<PageLayout>();
+        var sourcePages = doc.Pages.Count == 0
+            ? new List<PdfContractPage> { new() { PageNumber = 1, Title = doc.Title } }
+            : doc.Pages;
+
+        for (int pageIndex = 0; pageIndex < sourcePages.Count; pageIndex++)
+        {
+            var page = sourcePages[pageIndex];
+            var fields = doc.Fields.Where(f => f.Page == pageIndex + 1).ToList();
+            var dims = PdfPageDimensions.FromPageSize(page.PageSize != PdfPageSize.Letter ? page.PageSize : doc.DefaultPageSize);
+            PageLayout layout = null!;
+            double y = 0;
+            double minY = 0;
+
+            void NewPage(List<PdfContractField> pageFields)
+            {
+                if (maxPages.HasValue && result.Count >= maxPages.Value)
+                    throw new ArgumentException("The document exceeds the page limit.", nameof(doc));
+                layout = new PageLayout(page, pageFields);
+                result.Add(layout);
+                y = dims.Height - 109;
+                bool footer = doc.IsSealed || doc.IsFlattened || !string.IsNullOrEmpty(doc.AuditStampText);
+                bool batesBottom = doc.BatesNumbering != null && doc.BatesNumbering.Enabled &&
+                    (doc.BatesNumbering.Position == BatesPosition.BottomRight ||
+                     doc.BatesNumbering.Position == BatesPosition.BottomCenter ||
+                     doc.BatesNumbering.Position == BatesPosition.BottomLeft);
+                double cardBottom = footer ? (batesBottom ? 36 : 26) + 44 + 18 : 36;
+                int rows = (pageFields.Count + 1) / 2;
+                minY = (pageFields.Count > 0 || (doc.ShowFieldSectionOnEmptyPages && !string.IsNullOrWhiteSpace(doc.FieldSectionTitle)))
+                    ? cardBottom + 44 + Math.Max(0, rows - 1) * 56 + 14 + 16
+                    : cardBottom + 16;
+                layout.EndY = y;
+            }
+
+            void AddLine(string text, bool heading)
+            {
+                if (y < minY + (heading ? 13 : 0)) NewPage(new List<PdfContractField>());
+                layout.Lines.Add((text, y, heading));
+                y -= heading ? 13 : 11;
+                layout.EndY = y;
+            }
+
+            NewPage(fields.Take(fieldsPerPage).ToList());
+            if (page.Title.Length > (int)((dims.Width - 100) / 15.75))
+            {
+                foreach (var line in WrapText(page.Title.ToUpperInvariant(), (int)((dims.Width - 100) / 9.66)))
+                    AddLine(line, true);
+                y -= 5;
+                layout.EndY = y;
+            }
+            if (!string.IsNullOrWhiteSpace(page.Subtitle))
+            {
+                foreach (var line in WrapText(page.Subtitle, (int)((dims.Width - 100) / 8.715)))
+                    AddLine(line, false);
+                y -= 5;
+                layout.EndY = y;
+            }
+            foreach (var section in page.Sections)
+            {
+                var headingLines = WrapText(section.Heading.ToUpperInvariant(), (int)((dims.Width - 100) / 9.66));
+                if (headingLines.Count == 0) AddLine("", true);
+                foreach (var heading in headingLines) AddLine(heading, true);
+                foreach (var paragraph in section.Paragraphs)
+                {
+                    foreach (var line in WrapText(paragraph, (int)((dims.Width - 100) / 8.715)))
+                        AddLine(line, false);
+                    y -= 3;
+                    layout.EndY = y;
+                }
+                y -= 5;
+                layout.EndY = y;
+            }
+
+            foreach (var field in fields.Where(f => FieldNeedsDetails(f, dims.Width)))
+            {
+                AddLine("FIELD DETAILS", true);
+                foreach (var line in WrapText(field.Label, (int)((dims.Width - 100) / 8.715)))
+                    AddLine(line, false);
+                if (!string.IsNullOrWhiteSpace(field.Value))
+                    foreach (var line in WrapText(field.Value, (int)((dims.Width - 100) / 8.715)))
+                        AddLine(line, false);
+                if (!string.IsNullOrWhiteSpace(field.Placeholder))
+                    foreach (var line in WrapText(field.Placeholder, (int)((dims.Width - 100) / 8.715)))
+                        AddLine(line, false);
+                y -= 5;
+                layout.EndY = y;
+            }
+
+            for (int offset = fieldsPerPage; offset < fields.Count; offset += fieldsPerPage)
+                NewPage(fields.Skip(offset).Take(fieldsPerPage).ToList());
+        }
+
+        return result;
+    }
+
     private static string BuildPageContentStream(
         PdfContractDocument doc,
-        PdfContractPage page,
-        List<PdfContractField> fields,
+        PageLayout layout,
         int pageNumber,
         int totalPages,
         PdfPageDimensions dims,
         bool isFlattened)
     {
+        var page = layout.Page;
+        var fields = layout.Fields;
         var sb = new StringBuilder();
         double pw = dims.Width;
         double ph = dims.Height;
@@ -322,7 +423,8 @@ public static class PdfEngineService
         sb.AppendLine("BT");
         sb.AppendLine("/F2 15 Tf");
         sb.AppendLine("0.08 0.12 0.25 rg");
-        sb.AppendLine($"50 {titleY:F0} Td ({EscapePdfText(page.Title)}) Tj");
+        string title = page.Title.Length > (int)((pw - 100) / 15.75) ? "Document" : page.Title;
+        sb.AppendLine($"50 {titleY:F0} Td ({EscapePdfText(title)}) Tj");
         sb.AppendLine("ET");
 
         double subY = titleY - 16;
@@ -357,48 +459,22 @@ public static class PdfEngineService
         double minFieldY = minCardBottom + cardH + (fieldRows > 0 ? (fieldRows - 1) * rowPitch : 0);
         double minDividerY = minFieldY + 14;
 
-        // Paragraphs must stop before infringing the attestation divider & fields zone
-        double minSectionBreakY = (fieldCount > 0 || !string.IsNullOrWhiteSpace(doc.FieldSectionTitle))
-            ? (minDividerY + 16)
-            : (minCardBottom + 16);
-
         // 4. CLAUSE SECTIONS & PARAGRAPHS
-        double currentY = subY - 20;
-        foreach (var sec in page.Sections)
+        double currentY = layout.EndY;
+        foreach (var line in layout.Lines)
         {
-            if (currentY < minSectionBreakY + 13) break;
-
             sb.AppendLine("BT");
-            sb.AppendLine("/F2 9.2 Tf");
-            sb.AppendLine("0.1 0.15 0.2 rg");
-            sb.AppendLine($"50 {currentY:F0} Td ({EscapePdfText(sec.Heading.ToUpperInvariant())}) Tj");
+            sb.AppendLine(line.Heading ? "/F2 9.2 Tf" : "/F3 8.3 Tf");
+            sb.AppendLine(line.Heading ? "0.1 0.15 0.2 rg" : "0.2 0.22 0.25 rg");
+            sb.AppendLine($"50 {line.Y:F0} Td ({EscapePdfText(line.Text)}) Tj");
             sb.AppendLine("ET");
-            currentY -= 13;
-
-            foreach (var para in sec.Paragraphs)
-            {
-                if (currentY < minSectionBreakY) break;
-                var lines = WrapText(para, (int)((pw - 100) / 5.7));
-                foreach (var line in lines)
-                {
-                    if (currentY < minSectionBreakY) break;
-                    sb.AppendLine("BT");
-                    sb.AppendLine("/F3 8.3 Tf");
-                    sb.AppendLine("0.2 0.22 0.25 rg");
-                    sb.AppendLine($"50 {currentY:F0} Td ({EscapePdfText(line)}) Tj");
-                    sb.AppendLine("ET");
-                    currentY -= 11;
-                }
-                currentY -= 3;
-            }
-            currentY -= 5;
         }
 
         // 5. ATTESTATION & FIELD SECTION DIVIDER (if fields present or title set)
         double dividerY = Math.Min(currentY - 14, 380);
         dividerY = Math.Max(dividerY, minDividerY);
 
-        if (fields.Count > 0 || !string.IsNullOrWhiteSpace(doc.FieldSectionTitle))
+        if (fields.Count > 0 || (doc.ShowFieldSectionOnEmptyPages && !string.IsNullOrWhiteSpace(doc.FieldSectionTitle)))
         {
             sb.AppendLine($"0.75 0.8 0.85 RG 1 w 50 {dividerY:F0} m {pw - 50:F0} {dividerY:F0} l S");
             string sectionTitle = !string.IsNullOrWhiteSpace(doc.FieldSectionTitle) ? doc.FieldSectionTitle : "ATTESTATION & FORM FIELDS";
@@ -412,8 +488,11 @@ public static class PdfEngineService
 
         foreach (var field in fields)
         {
-            string val = string.IsNullOrWhiteSpace(field.Value) ? (isFlattened ? "[Executed]" : "[Pending]") : field.Value;
+            string val = string.IsNullOrWhiteSpace(field.Value) ? "[Pending]" : field.Value;
             string label = !string.IsNullOrWhiteSpace(field.Label) ? field.Label.ToUpperInvariant() : "FIELD";
+            bool details = FieldNeedsDetails(field, pw);
+            if (label.Length > CardLabelLimit(cardW)) label = "SEE FIELD DETAILS";
+            if (val.Length > CardValueLimit(field, cardW)) val = "[See field details]";
 
             if (field.Type == PdfFieldType.SignHere)
             {
@@ -446,18 +525,18 @@ public static class PdfEngineService
                 sb.AppendLine($"0.98 0.99 0.98 rg {colX:F0} {fieldY - cardH:F0} {cardW:F0} {cardH:F0} re f");
                 sb.AppendLine($"0.75 0.85 0.78 RG 0.5 w {colX:F0} {fieldY - cardH:F0} {cardW:F0} {cardH:F0} re S");
 
-                string topBadge = (label.Length > 28) ? "SWORN ATTESTATION & ACKNOWLEDGMENT" : label;
-                sb.AppendLine($"BT /F2 6.5 Tf 0.3 0.45 0.35 rg {colX + 10:F0} {fieldY - 12:F0} Td ({EscapePdfText(topBadge)}) Tj ET");
+                sb.AppendLine($"BT /F2 6.5 Tf 0.3 0.45 0.35 rg {colX + 10:F0} {fieldY - 12:F0} Td ({EscapePdfText(label)}) Tj ET");
 
                 // Checkbox square
                 sb.AppendLine($"0.1 0.4 0.2 RG 0.8 w {colX + 10:F0} {fieldY - 32:F0} 11 11 re S");
-                if (val == "true" || isFlattened)
+                if (val == "true")
                 {
                     sb.AppendLine($"BT /F2 8.5 Tf 0.05 0.45 0.2 rg {colX + 12:F0} {fieldY - 30:F0} Td (X) Tj ET");
                 }
 
                 string checkDesc = !string.IsNullOrWhiteSpace(field.Placeholder) ? field.Placeholder : field.Label;
-                var descLines = WrapText(checkDesc, (int)((cardW - 36) / 3.9));
+                if (details) checkDesc = "See field details";
+                var descLines = WrapText(checkDesc, (int)((cardW - 36) / 7.56));
                 if (descLines.Count == 1)
                 {
                     sb.AppendLine($"BT /F1 7.2 Tf 0.1 0.15 0.1 rg {colX + 26:F0} {fieldY - 28:F0} Td ({EscapePdfText(descLines[0])}) Tj ET");
@@ -501,7 +580,7 @@ public static class PdfEngineService
 
             string statusStamp = !string.IsNullOrEmpty(doc.AuditStampText)
                 ? doc.AuditStampText
-                : (isFlattened ? "OFFICIALLY FLATTENED & CERTIFIED (ISO 32000-1 STATIC STREAM)" : "DIGITALLY SEALED DOCUMENT");
+                : (isFlattened ? "FLATTENED DOCUMENT" : "DIGITALLY SEALED DOCUMENT");
             sb.AppendLine($"BT /F2 7.5 Tf 0.05 0.35 0.18 rg 62 {footerY + 30:F0} Td ({EscapePdfText(statusStamp)}) Tj ET");
 
             if (!string.IsNullOrEmpty(doc.Sha256Fingerprint))
@@ -525,16 +604,17 @@ public static class PdfEngineService
             sb.AppendLine("/F5 8 Tf");
             sb.AppendLine("0.2 0.2 0.3 rg");
 
-            double bx = pw - 180;
+            double batesWidth = (batesStr.Length + 2) * 4.8;
+            double bx = Math.Max(50, pw - 50 - batesWidth);
             double by = 20;
             switch (doc.BatesNumbering.Position)
             {
                 case BatesPosition.BottomLeft: bx = 50; by = 20; break;
-                case BatesPosition.BottomCenter: bx = (pw / 2.0) - 40; by = 20; break;
-                case BatesPosition.TopRight: bx = pw - 180; by = ph - 25; break;
-                case BatesPosition.TopCenter: bx = (pw / 2.0) - 40; by = ph - 25; break;
+                case BatesPosition.BottomCenter: bx = Math.Max(50, (pw - batesWidth) / 2.0); by = 20; break;
+                case BatesPosition.TopRight: bx = Math.Max(50, pw - 50 - batesWidth); by = ph - 25; break;
+                case BatesPosition.TopCenter: bx = Math.Max(50, (pw - batesWidth) / 2.0); by = ph - 25; break;
                 case BatesPosition.TopLeft: bx = 50; by = ph - 25; break;
-                default: bx = pw - 180; by = 20; break; // BottomRight
+                default: break; // BottomRight
             }
 
             sb.AppendLine($"{bx:F0} {by:F0} Td ([{EscapePdfText(batesStr)}]) Tj");
@@ -574,207 +654,6 @@ public static class PdfEngineService
     }
 
     // =========================================================================
-    // TEMPLATE GENERATORS
-    // =========================================================================
-    public static PdfContractDocument CreateMasterServicesAgreement()
-    {
-        var doc = new PdfContractDocument
-        {
-            DocumentId = $"DOC-MSA-{DateTime.UtcNow.Year}-{Random.Shared.Next(1000, 9999)}",
-            Title = "Master Services & Cloud Architecture Agreement",
-            ContractType = "Enterprise Service Agreement & NDA",
-            EffectiveDate = DateTime.UtcNow.Date,
-            Status = "Pending Signatures"
-        };
-
-        doc.Pages.Add(new PdfContractPage
-        {
-            PageNumber = 1,
-            Title = "Master Services Agreement (MSA)",
-            Sections = new List<PdfContractSection>
-            {
-                new()
-                {
-                    Heading = "1. SCOPE AND RECITALS",
-                    Paragraphs = new()
-                    {
-                        "This Master Services Agreement (\"Agreement\") is entered into effective as of the date indicated below by and between the Client Organization and Provider.",
-                        "WHEREAS, Client desires to procure high-availability cloud architecture engineering, WebAssembly frontend development, and Zero-Trust cryptographic infrastructure services; and WHEREAS, Provider agrees to deliver such professional software engineering services."
-                    }
-                },
-                new()
-                {
-                    Heading = "2. PROPRIETARY RIGHTS & WORK PRODUCT ASSIGNMENT",
-                    Paragraphs = new()
-                    {
-                        "Provider hereby unconditionally assigns and transfers to Client all right, title, and interest in and to all deliverables, custom component libraries, architectures, and intellectual property developed exclusively pursuant to executed Statements of Work (SOW).",
-                        "Neither party shall disclose, disseminate, or publish confidential trade secrets or cryptographic private keys without express written bilateral authorization."
-                    }
-                }
-            }
-        });
-
-        doc.Pages.Add(new PdfContractPage
-        {
-            PageNumber = 2,
-            Title = "Execution & Binding Attestations",
-            Sections = new List<PdfContractSection>
-            {
-                new()
-                {
-                    Heading = "3. TERM, JURISDICTION & GOVERNING LAW",
-                    Paragraphs = new()
-                    {
-                        "This Agreement shall remain in full force and effect for an initial term of twelve (12) months from the Effective Date and shall automatically renew for successive one-year periods unless terminated with thirty (30) days advance written notice.",
-                        "This Agreement shall be governed by, construed, and enforced in accordance with the laws of the State of Delaware, without regard to conflicts of law principles."
-                    }
-                }
-            }
-        });
-
-        // Fields
-        doc.Fields.Add(new PdfContractField { Id = "fld-co", Page = 1, Type = PdfFieldType.Text, Label = "Client Enterprise Entity", Value = "Acme Global Industries LLC" });
-        doc.Fields.Add(new PdfContractField { Id = "fld-init", Page = 1, Type = PdfFieldType.InitialHere, Label = "Page 1 Initials" });
-        doc.Fields.Add(new PdfContractField { Id = "fld-sign", Page = 2, Type = PdfFieldType.SignHere, Label = "Authorized Officer Signature" });
-        doc.Fields.Add(new PdfContractField { Id = "fld-date", Page = 2, Type = PdfFieldType.DateTimeStamp, Label = "Execution UTC Timestamp" });
-        doc.Fields.Add(new PdfContractField { Id = "fld-ack", Page = 2, Type = PdfFieldType.Checkbox, Label = "Authority Acknowledgment", Placeholder = "I confirm executive signatory authority." });
-
-        return doc;
-    }
-
-    public static PdfContractDocument CreateCommercialInvoice(string invoiceNumber, string clientName, decimal subtotal, decimal taxRate = 0.0825m)
-    {
-        decimal tax = Math.Round(subtotal * taxRate, 2);
-        decimal total = subtotal + tax;
-
-        var doc = new PdfContractDocument
-        {
-            DocumentId = invoiceNumber,
-            Title = $"COMMERCIAL INVOICE — {invoiceNumber}",
-            ContractType = "Commercial Invoice & Statement",
-            EffectiveDate = DateTime.UtcNow.Date,
-            Status = "Remittance Due"
-        };
-
-        doc.Pages.Add(new PdfContractPage
-        {
-            PageNumber = 1,
-            Title = $"Commercial Invoice #{invoiceNumber}",
-            Sections = new List<PdfContractSection>
-            {
-                new()
-                {
-                    Heading = "1. INVOICE PARTICULARS & BILL-TO ENTITY",
-                    Paragraphs = new()
-                    {
-                        $"Bill To: {clientName} | Terms: Net 30 Days | Due Date: {DateTime.UtcNow.AddDays(30):yyyy-MM-dd}",
-                        "Remit Payment to: Global Treasury Operations, 100 Financial Plaza, Suite 400. Wire Routing Transit: 121000358, Account: 9840192841."
-                    }
-                },
-                new()
-                {
-                    Heading = "2. STATEMENT OF SERVICES & DELIVERABLES",
-                    Paragraphs = new()
-                    {
-                        $"Professional Cloud Architecture Services: ${subtotal:N2}",
-                        $"State and Municipal Sales/Excise Tax ({(taxRate * 100):F2}%): ${tax:N2}",
-                        $"TOTAL REMITTANCE BALANCE DUE: ${total:N2} USD"
-                    }
-                }
-            }
-        });
-
-        doc.Fields.Add(new PdfContractField { Id = "inv-name", Page = 1, Type = PdfFieldType.Text, Label = "Authorized Accounts Payable Approver", Value = "Jane M. Doe" });
-        doc.Fields.Add(new PdfContractField { Id = "inv-sign", Page = 1, Type = PdfFieldType.SignHere, Label = "Remittance Approval Signature" });
-        doc.Fields.Add(new PdfContractField { Id = "inv-date", Page = 1, Type = PdfFieldType.DateTimeStamp, Label = "Approval Date & Timestamp" });
-        doc.Fields.Add(new PdfContractField { Id = "inv-ack", Page = 1, Type = PdfFieldType.Checkbox, Label = "Payment Authorization", Placeholder = "Approved for ACH electronic transfer.", Value = "true" });
-
-        return doc;
-    }
-
-    public static PdfContractDocument CreateNonDisclosureAgreement(string disclosingParty, string receivingParty)
-    {
-        var doc = new PdfContractDocument
-        {
-            DocumentId = $"NDA-{DateTime.UtcNow.Year}-{Random.Shared.Next(1000, 9999)}",
-            Title = "Mutual Non-Disclosure & Proprietary Information Agreement",
-            ContractType = "Bilateral Non-Disclosure Agreement",
-            EffectiveDate = DateTime.UtcNow.Date,
-            Status = "Pending Mutual Signatures"
-        };
-
-        doc.Pages.Add(new PdfContractPage
-        {
-            PageNumber = 1,
-            Title = "Mutual Confidentiality Agreement",
-            Sections = new List<PdfContractSection>
-            {
-                new()
-                {
-                    Heading = "1. CONFIDENTIAL INFORMATION DEFINITION",
-                    Paragraphs = new()
-                    {
-                        $"This Mutual Non-Disclosure Agreement is executed between {disclosingParty} (\"Disclosing Party\") and {receivingParty} (\"Receiving Party\").",
-                        "Confidential Information shall comprise all non-public technical data, source code, neural models, architectural schemas, and business strategies disclosed directly or indirectly."
-                    }
-                },
-                new()
-                {
-                    Heading = "2. NON-DISCLOSURE OBLIGATIONS & TERM",
-                    Paragraphs = new()
-                    {
-                        "The Receiving Party agrees to protect the Confidential Information using the same degree of care, but not less than reasonable care, used to protect its own sensitive trade secrets.",
-                        "Obligations under this Agreement shall endure for a term of three (3) years from the Effective Date."
-                    }
-                }
-            }
-        });
-
-        doc.Fields.Add(new PdfContractField { Id = "nda-disc-sign", Page = 1, Type = PdfFieldType.SignHere, Label = $"{disclosingParty} Authorized Signature" });
-        doc.Fields.Add(new PdfContractField { Id = "nda-recv-sign", Page = 1, Type = PdfFieldType.SignHere, Label = $"{receivingParty} Authorized Signature" });
-        doc.Fields.Add(new PdfContractField { Id = "nda-date", Page = 1, Type = PdfFieldType.DateTimeStamp, Label = "Bilateral Execution Date" });
-
-        return doc;
-    }
-
-    public static PdfContractDocument CreateCertificateOfCompletion(string recipientName, string courseOrProject, string issuer)
-    {
-        var doc = new PdfContractDocument
-        {
-            DocumentId = $"CERT-COMP-{DateTime.UtcNow.Year}-{Random.Shared.Next(1000, 9999)}",
-            Title = "Certificate of Professional Mastery & Attestation",
-            ContractType = "Professional Mastery Certificate",
-            EffectiveDate = DateTime.UtcNow.Date,
-            Status = "Certified"
-        };
-
-        doc.Pages.Add(new PdfContractPage
-        {
-            PageNumber = 1,
-            Title = "Certificate of Professional Mastery",
-            Sections = new List<PdfContractSection>
-            {
-                new()
-                {
-                    Heading = "AWARDED TO",
-                    Paragraphs = new()
-                    {
-                        $"This certifies that {recipientName} has successfully demonstrated enterprise competence in {courseOrProject}.",
-                        $"Conferred under authority of {issuer} following rigorous evaluation and verification of production-grade competencies."
-                    }
-                }
-            }
-        });
-
-        doc.Fields.Add(new PdfContractField { Id = "cert-auth-sign", Page = 1, Type = PdfFieldType.SignHere, Label = "Certification Authority Signature", Value = issuer });
-        doc.Fields.Add(new PdfContractField { Id = "cert-date", Page = 1, Type = PdfFieldType.DateTimeStamp, Label = "Conferral Date" });
-
-        SealDocument(doc);
-        FlattenDocument(doc);
-        return doc;
-    }
-
-    // =========================================================================
     // UTILITY HELPERS
     // =========================================================================
     public static string EscapePdfText(string text)
@@ -807,6 +686,7 @@ public static class PdfEngineService
 
     public static List<string> WrapText(string text, int maxCharsPerLine)
     {
+        if (maxCharsPerLine <= 0) throw new ArgumentOutOfRangeException(nameof(maxCharsPerLine));
         var result = new List<string>();
         if (string.IsNullOrWhiteSpace(text)) return result;
 
@@ -815,13 +695,20 @@ public static class PdfEngineService
 
         foreach (var word in words)
         {
-            if (curLine.Length + word.Length + 1 > maxCharsPerLine)
+            if (curLine.Length > 0 && curLine.Length + word.Length + 1 > maxCharsPerLine)
             {
                 result.Add(curLine.ToString());
                 curLine.Clear();
             }
+            int offset = 0;
+            while (word.Length - offset > maxCharsPerLine)
+            {
+                result.Add(word.Substring(offset, maxCharsPerLine));
+                offset += maxCharsPerLine;
+            }
+            string remainder = word.Substring(offset);
             if (curLine.Length > 0) curLine.Append(' ');
-            curLine.Append(word);
+            curLine.Append(remainder);
         }
 
         if (curLine.Length > 0)

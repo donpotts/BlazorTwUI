@@ -1,0 +1,17 @@
+@page "/"
+@rendermode InteractiveServer
+<main>
+    <h1>Numeric control</h1>
+    <section>
+        @if (ready) { <span id="interactive-ready" hidden>Ready</span> }
+        <TwNumeric Label="Quantity" HelperText="Units to order" @bind-Value="value" Max="10" Step="2" Required="true" />
+        <output id="result">@value</output>
+    </section>
+</main>
+@code {
+    private double value = 9.5;
+    private bool ready;
+    protected override void OnAfterRender(bool firstRender) {
+        if (firstRender) { ready = true; StateHasChanged(); }
+    }
+}

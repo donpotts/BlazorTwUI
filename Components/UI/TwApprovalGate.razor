@@ -18,9 +18,10 @@
             </div>
 
             <div>
-                <label for="gate-args-@call.Id" class="block text-xs font-semibold text-amber-950 dark:text-amber-100 mb-1">Arguments (editable)</label>
+                <label for="gate-args-@call.Id" class="block text-xs font-semibold text-amber-950 dark:text-amber-100 mb-1">@(call.CanEditArguments ? "Arguments (editable)" : "Arguments (read only)")</label>
                 <textarea id="gate-args-@call.Id" rows="3" dir="ltr"
                           value="@ArgsFor(call)"
+                          readonly="@(!call.CanEditArguments)"
                           @oninput="e => SetEdit(call.Id, e)"
                           class="w-full rounded-xl border border-amber-300 dark:border-amber-500/40 bg-white dark:bg-slate-950 p-2 font-mono text-xs text-slate-900 dark:text-slate-100 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"></textarea>
                 @if (_errors.TryGetValue(call.Id, out var err))

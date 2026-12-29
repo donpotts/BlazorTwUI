@@ -1,21 +1,21 @@
 @namespace BlazorTwUI.Components.UI
 
 <div class="w-full space-y-1.5 @Class">
-    @if (!string.IsNullOrEmpty(Label))
+    @if (!string.IsNullOrWhiteSpace(Label))
     {
         <div class="flex items-center justify-between">
-            <label class="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300">
+            <label for="@_inputId" class="block text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-300">
                 @Label
                 @if (Required)
                 {
-                    <span class="text-rose-500 ml-0.5">*</span>
+                    <span aria-hidden="true" class="text-rose-500 ml-0.5">*</span>
                 }
             </label>
-            @if (!string.IsNullOrEmpty(HelperText))
-            {
-                <span class="text-xs text-slate-400">@HelperText</span>
-            }
         </div>
+    }
+    @if (!string.IsNullOrWhiteSpace(HelperText))
+    {
+        <p id="@HelperId" class="text-xs text-slate-600 dark:text-slate-400">@HelperText</p>
     }
 
     <!-- Numeric Stepper Container -->
@@ -23,8 +23,8 @@
         <!-- Decrement Button -->
         <button type="button"
                 @onclick="Decrement"
-                disabled="@(Value <= Min)"
-                class="px-3.5 py-2.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition active:scale-95 focus:outline-none shrink-0"
+                disabled="@(Disabled || Value <= Min)"
+                class="min-w-[44px] min-h-[44px] px-3.5 py-2.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition active:scale-95 focus:outline-none shrink-0"
                 aria-label="Decrease value">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M20 12H4" />
@@ -38,11 +38,16 @@
         }
 
         <!-- Number Input -->
-        <input type="number"
-               value="@Value"
+        <input @key="_inputRevision" type="number"
+               id="@_inputId"
+               value="@Value.ToString(System.Globalization.CultureInfo.InvariantCulture)"
                min="@Min"
                max="@Max"
                step="@Step"
+               required="@Required"
+               disabled="@Disabled"
+               aria-label="@(string.IsNullOrWhiteSpace(AriaLabel) ? null : AriaLabel)"
+               aria-describedby="@(!string.IsNullOrWhiteSpace(HelperText) ? HelperId : null)"
                @onchange="HandleInputChange"
                class="w-full text-center py-2 text-sm font-bold text-slate-900 dark:text-white bg-transparent border-0 focus:ring-0 focus:outline-none [appearance:textfield] [&::-webkit-outer-spin-button]:appearance-none [&::-webkit-inner-spin-button]:appearance-none" />
 
@@ -55,8 +60,8 @@
         <!-- Increment Button -->
         <button type="button"
                 @onclick="Increment"
-                disabled="@(Value >= Max)"
-                class="px-3.5 py-2.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition active:scale-95 focus:outline-none shrink-0"
+                disabled="@(Disabled || Value >= Max)"
+                class="min-w-[44px] min-h-[44px] px-3.5 py-2.5 text-slate-600 dark:text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-30 disabled:cursor-not-allowed transition active:scale-95 focus:outline-none shrink-0"
                 aria-label="Increase value">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2.5">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M12 4v16m8-8H4" />
@@ -66,6 +71,9 @@
 </div>
 
 @code {
+    private readonly string _inputId = $"tw-numeric-{Guid.NewGuid():N}";
+    private string HelperId => $"{_inputId}-helper";
+    private int _inputRevision;
     [Parameter] public double Value { get; set; }
     [Parameter] public EventCallback<double> ValueChanged { get; set; }
     [Parameter] public string? Label { get; set; }
@@ -76,32 +84,38 @@
     [Parameter] public double Max { get; set; } = 100;
     [Parameter] public double Step { get; set; } = 1;
     [Parameter] public bool Required { get; set; }
+    [Parameter] public bool Disabled { get; set; }
+    [Parameter] public string? AriaLabel { get; set; }
     [Parameter] public string? Class { get; set; }
 
     private async Task Decrement()
     {
-        if (Value - Step >= Min)
+        if (!Disabled && Step > 0 && Value > Min)
         {
-            Value = Math.Round(Value - Step, 4);
+            Value = Math.Clamp(Math.Round(Value - Step, 4), Min, Max);
             await ValueChanged.InvokeAsync(Value);
         }
     }
 
     private async Task Increment()
     {
-        if (Value + Step <= Max)
+        if (!Disabled && Step > 0 && Value < Max)
         {
-            Value = Math.Round(Value + Step, 4);
+            Value = Math.Clamp(Math.Round(Value + Step, 4), Min, Max);
             await ValueChanged.InvokeAsync(Value);
         }
     }
 
     private async Task HandleInputChange(ChangeEventArgs e)
     {
-        if (double.TryParse(e.Value?.ToString(), out var parsed))
+        if (Disabled) return;
+        if (double.TryParse(e.Value?.ToString(), System.Globalization.NumberStyles.Float,
+            System.Globalization.CultureInfo.InvariantCulture, out var parsed) && double.IsFinite(parsed))
         {
             Value = Math.Clamp(parsed, Min, Max);
+            if (Value != parsed) _inputRevision++;
             await ValueChanged.InvokeAsync(Value);
         }
+        else _inputRevision++;
     }
 }

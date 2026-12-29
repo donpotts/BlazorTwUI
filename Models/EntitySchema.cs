@@ -21,11 +21,16 @@ public record EntityRelation(string Name, string Label, RelationKind Kind, strin
 {
     /// <summary>JSON member the ids are written to. Defaults to <c>{name}Id</c> for One and <c>{singular name}Ids</c> for Many.</summary>
     public string IdField { get; init; } = EntityRecord.DefaultIdField(Name, Kind);
+    /// <summary>JSON members that name a related record on screen, joined with a space; none means the name is guessed from the record.</summary>
+    public IReadOnlyList<string> DisplayFields { get; init; } = [];
 }
 
 /// <summary>Describes one entity: its fields and relations, with the singular and plural names people read.</summary>
 public record EntitySchema(string Entity, string Plural, IReadOnlyList<EntityField> Fields, IReadOnlyList<EntityRelation> Relations)
 {
+    /// <summary>JSON members that name one record of this entity on screen, joined with a space; none means the name is guessed from the record.</summary>
+    public IReadOnlyList<string> DisplayFields { get; init; } = [];
+
     /// <summary>Display order: the first two fields, then every relation, then the remaining fields.</summary>
     public IReadOnlyList<object> DisplayOrder()
     {
@@ -95,6 +100,14 @@ public static class EntityRecord
         return Fallback(Text(Get(related, "id")));
     }
 
+    /// <summary>A record named by the given members (a person's first and last name); guessed when none are given.</summary>
+    public static string DisplayName(JsonObject? record, IReadOnlyList<string> fields)
+    {
+        if (record is null || fields.Count == 0) return DisplayName(record);
+        var text = string.Join(" ", fields.Select(field => Text(Get(record, field)).Trim()).Where(part => part.Length > 0));
+        return text.Length > 0 ? text : Fallback(Text(Get(record, "id")));
+    }
+
     /// <summary>The readable stand-in for an option or record that has no display text.</summary>
     public static string Fallback(string id) => string.IsNullOrWhiteSpace(id) ? "Untitled" : $"Untitled #{id}";
 
@@ -110,7 +123,7 @@ public static class EntityRecord
             _ => Array.Empty<JsonNode?>(),
         };
         foreach (var item in items)
-            if (item is JsonObject o) result.Add((Text(Get(o, "id")), DisplayName(o)));
+            if (item is JsonObject o) result.Add((Text(Get(o, "id")), DisplayName(o, relation.DisplayFields)));
 
         if (result.Count == 0)
         {

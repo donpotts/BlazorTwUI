@@ -1,0 +1,32 @@
+@page "/date-range"
+@rendermode InteractiveServer
+
+<main><section>
+    <h1>Date range</h1>
+    <TwDateRangePicker Label="Reporting period" StartDate="_start" EndDate="_end" OnRangeSelected="HandleRange" />
+    <output id="selected-range" aria-live="polite">@_summary</output>
+    <span id="interactive-ready">@(_ready ? "Ready" : "Loading")</span>
+</section></main>
+
+@code {
+    private DateTime _start = DateTime.Today.AddDays(-14);
+    private DateTime _end = DateTime.Today;
+    private string _summary = "No range applied";
+    private bool _ready;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender)
+        {
+            _ready = true;
+            StateHasChanged();
+        }
+    }
+
+    private void HandleRange((DateTime Start, DateTime End) range)
+    {
+        _start = range.Start;
+        _end = range.End;
+        _summary = $"{_start:yyyy-MM-dd} to {_end:yyyy-MM-dd} ({(_end - _start).Days + 1} days)";
+    }
+}

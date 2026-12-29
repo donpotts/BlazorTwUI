@@ -5,19 +5,20 @@
 
     @if (Visible)
     {
-        <span class="absolute @PlacementClass flex items-center justify-center @ShapeClass @VariantClass z-10 select-none shadow-sm font-bold">
+        <span role="img" aria-label="@BadgeLabel" class="absolute @PlacementClass flex items-center justify-center @ShapeClass @VariantClass z-10 select-none shadow-sm font-bold">
             @if (ShowPing)
             {
-                <span class="absolute -inset-0.5 rounded-full animate-ping opacity-75 @PingColorClass"></span>
+                <span aria-hidden="true" class="absolute -z-10 -inset-0.5 rounded-full animate-ping motion-reduce:animate-none opacity-75 @PingColorClass"></span>
+                <span aria-hidden="true" class="absolute inset-0 rounded-full @VariantClass"></span>
             }
 
             @if (DotOnly)
             {
-                <span class="w-2.5 h-2.5 rounded-full bg-current"></span>
+                <span class="relative w-2.5 h-2.5 rounded-full bg-current"></span>
             }
             else
             {
-                <span class="relative text-[10px] leading-none px-1.5 py-0.5 font-bold">
+                <span class="relative text-xs leading-none px-1.5 py-0.5 font-bold">
                     @(Count > MaxCount ? $"{MaxCount}+" : Count.ToString())
                 </span>
             }
@@ -43,6 +44,9 @@
     [Parameter] public SemanticVariant Variant { get; set; } = SemanticVariant.Danger;
     [Parameter] public BadgePlacement Placement { get; set; } = BadgePlacement.TopRight;
     [Parameter] public string? Class { get; set; }
+    [Parameter] public string? AccessibilityLabel { get; set; }
+
+    private string BadgeLabel => AccessibilityLabel ?? (DotOnly ? "New notifications" : $"{Count} {(Count == 1 ? "notification" : "notifications")}");
 
     private string PlacementClass => Placement switch
     {
@@ -57,12 +61,12 @@
 
     private string VariantClass => Variant switch
     {
-        SemanticVariant.Danger => "bg-rose-500 text-white ring-2 ring-white dark:ring-slate-900",
+        SemanticVariant.Danger => "bg-rose-700 text-white ring-2 ring-white dark:ring-slate-900",
         SemanticVariant.Primary => "bg-brand-600 text-white ring-2 ring-white dark:ring-slate-900",
-        SemanticVariant.Success => "bg-emerald-500 text-white ring-2 ring-white dark:ring-slate-900",
-        SemanticVariant.Warning => "bg-amber-500 text-white ring-2 ring-white dark:ring-slate-900",
-        SemanticVariant.Info => "bg-sky-500 text-white ring-2 ring-white dark:ring-slate-900",
-        _ => "bg-slate-500 text-white ring-2 ring-white dark:ring-slate-900"
+        SemanticVariant.Success => "bg-emerald-700 text-white ring-2 ring-white dark:ring-slate-900",
+        SemanticVariant.Warning => "bg-amber-700 text-white ring-2 ring-white dark:ring-slate-900",
+        SemanticVariant.Info => "bg-sky-700 text-white ring-2 ring-white dark:ring-slate-900",
+        _ => "bg-slate-700 text-white ring-2 ring-white dark:ring-slate-900"
     };
 
     private string PingColorClass => Variant switch

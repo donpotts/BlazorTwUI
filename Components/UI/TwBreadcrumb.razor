@@ -15,7 +15,7 @@
 
                 @if (isLast || string.IsNullOrWhiteSpace(item.Href))
                 {
-                    <span class="font-semibold text-slate-900 dark:text-white" aria-current="page">
+                    <span class="font-semibold text-slate-900 dark:text-white" aria-current="@(isLast ? "page" : null)">
                         @item.Label
                     </span>
                 }

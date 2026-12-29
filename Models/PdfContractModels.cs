@@ -137,6 +137,7 @@ public sealed class PdfContractDocument
     public string Creator { get; set; } = string.Empty;
     public string? HeaderBannerText { get; set; }
     public string? FieldSectionTitle { get; set; }
+    public bool ShowFieldSectionOnEmptyPages { get; set; } = true;
     public string? AuditStampText { get; set; }
     public bool IsReadOnly { get; set; } = false;
     public bool IsSealed { get; set; } = false;

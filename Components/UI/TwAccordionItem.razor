@@ -1,7 +1,7 @@
 <div class="rounded-2xl border border-slate-200/90 dark:border-slate-800 bg-white dark:bg-slate-900 overflow-hidden transition-all duration-200 @Class">
     <button type="button"
             @onclick="Toggle"
-            aria-expanded="@IsOpen"
+            aria-expanded="@(IsOpen ? "true" : "false")"
             class="w-full flex items-center justify-between p-4 sm:p-5 text-left font-medium text-slate-900 dark:text-slate-100 hover:bg-slate-50 dark:hover:bg-slate-800/40 focus:outline-none focus:ring-2 focus:ring-inset focus:ring-brand-500 transition-colors">
         <span class="text-sm sm:text-base font-semibold">@Title</span>
         <svg class="w-5 h-5 shrink-0 text-slate-400 transition-transform duration-200 @(IsOpen ? "rotate-180 text-brand-600" : "")"

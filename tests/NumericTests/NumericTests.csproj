@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk.Razor">
+  <PropertyGroup>
+    <TargetFramework>net11.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <IsTestProject>true</IsTestProject>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
+    <PackageReference Include="xunit" Version="2.9.3" />
+    <PackageReference Include="xunit.runner.visualstudio" Version="3.1.1" />
+    <PackageReference Include="bunit" Version="1.40.0" />
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <Content Include="..\..\Components\UI\TwNumeric.razor" Link="TwNumeric.razor" />
+    <Compile Include="..\BlazorTwUI.Tests\TwNumericTests.cs" Link="TwNumericTests.cs" />
+  </ItemGroup>
+</Project>

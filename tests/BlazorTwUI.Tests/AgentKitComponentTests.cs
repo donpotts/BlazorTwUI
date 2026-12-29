@@ -183,6 +183,7 @@ public class AgentControlPlaneTests : TestContext
     [Fact]
     public void ActivityLog_ListsEntriesInOrder_WithCount()
     {
+        JSInterop.SetupModule("./js/tw-activity-log.mjs").SetupVoid("followTail", _ => true).SetVoidResult();
         var now = DateTime.UtcNow;
         var cut = RenderComponent<TwActivityLog>(p => p.Add(c => c.Entries, new[]
         {
@@ -652,15 +653,15 @@ public class ProtocolSurfaceTests : TestContext
         cut.WaitForAssertion(() =>
         {
             var thread = Assert.Single(store.All);
-            Assert.Equal(2, thread.Messages.Count);
-            Assert.Equal("assistant", thread.Messages[1].Role);
+            Assert.Equal(4, thread.Messages.Count);
+            Assert.All(thread.Messages.Skip(1), message => Assert.Equal("assistant", message.Role));
         });
 
         // Pick the thread again: the timeline is cleared and the saved transcript is shown as history.
         cut.Find("[data-testid=thread-select]").Click();
         cut.WaitForAssertion(() =>
         {
-            Assert.Equal(2, cut.FindAll("[data-testid=thread-history]").Count);
+            Assert.Equal(4, cut.FindAll("[data-testid=thread-history]").Count);
             Assert.Empty(cut.FindAll("[data-testid=tool-call]"));
         });
     }

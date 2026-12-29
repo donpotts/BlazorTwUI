@@ -8,6 +8,8 @@ namespace BlazorTwUI.Tests;
 
 public class EntitySchemaTests : TestContext
 {
+    public EntitySchemaTests() => JSInterop.AddInvocationHandler(new Virtualize11Interop());
+
     private static readonly EntitySchema Products = new("Product", "Products",
         new[]
         {

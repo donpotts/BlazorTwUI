@@ -12,6 +12,10 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <Compile Remove="artifacts\**;artifacts-*\**" />
+    <Content Remove="artifacts\**;artifacts-*\**" />
+    <EmbeddedResource Remove="artifacts\**;artifacts-*\**" />
+    <None Remove="artifacts\**;artifacts-*\**" />
     <Compile Remove="tests\**" />
     <Content Remove="tests\**" />
     <EmbeddedResource Remove="tests\**" />

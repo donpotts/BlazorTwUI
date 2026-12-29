@@ -1,0 +1,32 @@
+@page "/"
+@rendermode InteractiveServer
+
+<main>
+    <h1>Select browser verification</h1>
+    <section>
+        @if (_ready) { <span id="interactive-ready" hidden>Ready</span> }
+        <TwSelect Label="Region" HelperText="Used for delivery." Required="true" @bind-Value="_region">
+            <option value="" disabled>Choose a region</option>
+            <option value="north">North</option>
+            <option value="south" disabled>South</option>
+            <option value="west">West</option>
+        </TwSelect>
+        <output id="region-result" aria-live="polite">@(_region ?? "none")</output>
+        <TwSelect Label="Visible label" AriaLabel="Delivery area" HelperText="Choose the delivery area." Value="north">
+            <option value="north">North</option>
+        </TwSelect>
+        <TwSelect Label="Locked region" Disabled="true" Value="north">
+            <option value="north">North</option>
+        </TwSelect>
+    </section>
+</main>
+
+@code {
+    private string? _region = "";
+    private bool _ready;
+
+    protected override void OnAfterRender(bool firstRender)
+    {
+        if (firstRender) { _ready = true; StateHasChanged(); }
+    }
+}

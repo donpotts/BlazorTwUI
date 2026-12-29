@@ -1,0 +1,89 @@
+[
+  {
+    "id": "backlog",
+    "title": "Product Backlog",
+    "accentColorClass": "bg-slate-400",
+    "wipLimit": 5,
+    "cards": [
+      {
+        "id": "task-editor",
+        "title": "Rich Text Editor integration",
+        "description": "Add Markdown and formatted editor support.",
+        "priority": "Normal",
+        "assigneeName": "Sophia Chen",
+        "assigneeInitials": "SC",
+        "tags": ["Editor", "UI"],
+        "completedChecklistItems": 0,
+        "totalChecklistItems": 2
+      }
+    ]
+  },
+  {
+    "id": "dev",
+    "title": "In Development",
+    "accentColorClass": "bg-brand-500",
+    "wipLimit": 4,
+    "cards": [
+      {
+        "id": "task-query",
+        "title": "Visual Query Filter Builder",
+        "description": "A nested boolean tree editor for filters.",
+        "priority": "Urgent",
+        "assigneeName": "Alex Morgan",
+        "assigneeInitials": "AM",
+        "tags": ["DataGrid", "LINQ"],
+        "completedChecklistItems": 3,
+        "totalChecklistItems": 4
+      },
+      {
+        "id": "task-charts",
+        "title": "Sparkline Micro-Charts Engine",
+        "description": "Inline SVG charts for compact data views.",
+        "priority": "High",
+        "assigneeName": "David Kim",
+        "assigneeInitials": "DK",
+        "tags": ["SVG", "Charts"],
+        "completedChecklistItems": 2,
+        "totalChecklistItems": 2
+      }
+    ]
+  },
+  {
+    "id": "review",
+    "title": "Review & Audit",
+    "accentColorClass": "bg-amber-500",
+    "wipLimit": 3,
+    "cards": [
+      {
+        "id": "task-test",
+        "title": "Automated UI Testing",
+        "description": "Check component rendering and interaction behavior.",
+        "priority": "Normal",
+        "assigneeName": "Emma Garcia",
+        "assigneeInitials": "EG",
+        "tags": ["QA", "Playwright"],
+        "completedChecklistItems": 4,
+        "totalChecklistItems": 4
+      }
+    ]
+  },
+  {
+    "id": "done",
+    "title": "Shipped",
+    "accentColorClass": "bg-emerald-500",
+    "wipLimit": 10,
+    "cards": [
+      {
+        "id": "task-ribbon",
+        "title": "Ribbon Navigation",
+        "description": "A compact, configurable navigation bar.",
+        "priority": "High",
+        "assigneeName": "Elena Rostova",
+        "assigneeInitials": "ER",
+        "tags": ["Navigation", "UI"],
+        "completedChecklistItems": 5,
+        "totalChecklistItems": 5
+      }
+    ]
+  }
+]

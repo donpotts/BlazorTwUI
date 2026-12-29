@@ -1,5 +1,8 @@
 using System;
 using System.Collections.Generic;
+#if MYUI_PDF
+using AccentTheme = MyUI.Pdf.PdfAccentTheme;
+#endif
 
 namespace BlazorTwUI.Models;
 

@@ -91,7 +91,8 @@
                 return raw.Contains('.') || raw.Contains('e') || raw.Contains('E')
                     ? n.ToString("0.00##", CultureInfo.InvariantCulture)
                     : n.ToString("0", CultureInfo.InvariantCulture);
-            case FieldKind.Date when DateTime.TryParse(EntityRecord.Text(node), CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out var d):
+            // The date and time as sent (its own offset), written the reader's way; never shifted into the browser's time zone.
+            case FieldKind.Date when DateTimeOffset.TryParse(EntityRecord.Text(node), CultureInfo.InvariantCulture, DateTimeStyles.None, out var d):
                 return d.TimeOfDay == TimeSpan.Zero ? d.ToString("d", CultureInfo.CurrentCulture) : d.ToString("g", CultureInfo.CurrentCulture);
             default:
                 return EntityRecord.Text(node);

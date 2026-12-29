@@ -285,7 +285,7 @@ Every component follows the same familiar C# conventions:
 
 <TwPdfFormFiller />
 ```
-*Capabilities*: Spatial "Sign Here" / "Initial Here" callout flags, 1-click UTC/Local timestamp stamping, cryptographic SHA-256 seal, AcroForm stream flattening into immutable vector typography, zero-dependency PDF 1.4 generation, and native `window.print()` support.
+*Capabilities*: Sign-here and initials fields, timestamp entry, PDF 1.4 generation from the document model, and native `window.print()` support. Long sections continue onto additional PDF pages. Flattening preserves blank signatures and unchecked boxes; it does not sign a document. This generator does not flatten arbitrary uploaded PDFs, and its metadata hash is not a digital signature or a content-integrity guarantee.
 
 ### Recipe M: Mobile-First Draggable & Resizable CRM Dashboard
 ```razor

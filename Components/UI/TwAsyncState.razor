@@ -7,32 +7,11 @@
 <TwUnionBoundary TItem="TItem"
                  State="_currentState"
                  OnRetry="RefreshAsync"
-                 Class="@Class">
-    <Loading>
-        @if (Loading != null)
-        {
-            @Loading
-        }
-    </Loading>
-    <Success Context="data">
-        @if (Success != null)
-        {
-            @Success(data)
-        }
-    </Success>
-    <Empty>
-        @if (Empty != null)
-        {
-            @Empty
-        }
-    </Empty>
-    <Failure Context="err">
-        @if (Failure != null)
-        {
-            @Failure(err)
-        }
-    </Failure>
-</TwUnionBoundary>
+                 Class="@Class"
+                 Loading="@Loading"
+                 Success="@Success"
+                 Empty="@Empty"
+                 Failure="@Failure" />
 
 @code {
     [Parameter] public Func<CancellationToken, Task<TItem>>? Loader { get; set; }
@@ -64,15 +43,18 @@
 
         _cts?.Cancel();
         _cts?.Dispose();
-        _cts = new CancellationTokenSource();
+        var cts = new CancellationTokenSource();
+        _cts = cts;
+        var token = cts.Token;
 
         SetState(new UiState<TItem>.Loading());
         await InvokeAsync(StateHasChanged);
+        if (!ReferenceEquals(_cts, cts) || token.IsCancellationRequested) return;
 
         try
         {
-            var data = await Loader(_cts.Token);
-            if (!_cts.Token.IsCancellationRequested)
+            var data = await Loader(token);
+            if (ReferenceEquals(_cts, cts) && !token.IsCancellationRequested)
             {
                 if (IsEmptyPredicate != null && IsEmptyPredicate(data))
                 {
@@ -90,13 +72,14 @@
         }
         catch (Exception ex)
         {
-            if (!_cts.Token.IsCancellationRequested)
+            if (ReferenceEquals(_cts, cts) && !token.IsCancellationRequested)
             {
-                SetState(new UiState<TItem>.Failure(ex.Message, ex, ex.GetType().Name));
+                SetState(new UiState<TItem>.Failure("Something went wrong. Please try again.", ex));
             }
         }
 
-        await InvokeAsync(StateHasChanged);
+        if (ReferenceEquals(_cts, cts) && !token.IsCancellationRequested)
+            await InvokeAsync(StateHasChanged);
     }
 
     public void SetState(UiState<TItem> newState)

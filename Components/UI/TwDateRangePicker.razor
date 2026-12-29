@@ -11,55 +11,59 @@
     <!-- Trigger Input -->
     <button type="button"
             @onclick="TogglePopover"
+            aria-haspopup="dialog"
+            aria-expanded="@(IsOpen ? "true" : "false")"
+            aria-label="@($"{Label}: {_startDate:MMM dd, yyyy} to {_endDate:MMM dd, yyyy}, {InclusiveDays} days")"
+            disabled="@Disabled"
             class="w-full flex items-center justify-between px-3.5 py-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900 text-slate-900 dark:text-white text-xs sm:text-sm shadow-2xs hover:border-brand-500 focus:outline-none focus:ring-2 focus:ring-brand-500/20 text-left">
         <div class="flex items-center gap-2">
             <svg class="w-4 h-4 text-slate-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
             </svg>
             <span class="font-mono text-xs">
-                @StartDate.ToString("MMM dd, yyyy") &mdash; @EndDate.ToString("MMM dd, yyyy")
+                @_startDate.ToString("MMM dd, yyyy") &mdash; @_endDate.ToString("MMM dd, yyyy")
             </span>
         </div>
 
-        <span class="text-[10px] font-mono px-2 py-0.5 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 font-bold">
-            @((EndDate - StartDate).Days + 1) Days
+        <span class="text-sm font-mono px-2 py-0.5 rounded bg-brand-50 dark:bg-brand-950/60 text-brand-600 dark:text-brand-400 font-bold">
+            @InclusiveDays days
         </span>
     </button>
 
     <!-- Calendar Popover -->
     @if (IsOpen)
     {
-        <div class="absolute left-0 top-full mt-2 z-50 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xl flex flex-col md:flex-row gap-4">
+        <div role="dialog" aria-label="@($"{Label} date range")" style="max-width:min(100%, calc(100vw - 2rem)); overflow-x:auto" class="absolute left-0 top-full mt-2 z-50 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 shadow-2xl flex flex-col md:flex-row gap-4">
             <!-- Presets Sidebar -->
             <div class="flex md:flex-col gap-1 pr-0 md:pr-3 border-b md:border-b-0 md:border-r border-slate-200 dark:border-slate-800 pb-3 md:pb-0 overflow-x-auto">
-                <button type="button" @onclick='() => SelectPreset("today")' class="px-3 py-1.5 rounded-lg text-xs text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap">Today</button>
-                <button type="button" @onclick='() => SelectPreset("7days")' class="px-3 py-1.5 rounded-lg text-xs text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap">Last 7 Days</button>
-                <button type="button" @onclick='() => SelectPreset("30days")' class="px-3 py-1.5 rounded-lg text-xs text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap">Last 30 Days</button>
-                <button type="button" @onclick='() => SelectPreset("thisMonth")' class="px-3 py-1.5 rounded-lg text-xs text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap">This Month</button>
-                <button type="button" @onclick='() => SelectPreset("ytd")' class="px-3 py-1.5 rounded-lg text-xs text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap">Year to Date</button>
+                <button type="button" @onclick='() => SelectPreset("today")' class="px-3 py-1.5 rounded-lg text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap">Today</button>
+                <button type="button" @onclick='() => SelectPreset("7days")' class="px-3 py-1.5 rounded-lg text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap">Last 7 Days</button>
+                <button type="button" @onclick='() => SelectPreset("30days")' class="px-3 py-1.5 rounded-lg text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap">Last 30 Days</button>
+                <button type="button" @onclick='() => SelectPreset("thisMonth")' class="px-3 py-1.5 rounded-lg text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap">This Month</button>
+                <button type="button" @onclick='() => SelectPreset("ytd")' class="px-3 py-1.5 rounded-lg text-sm text-left text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 whitespace-nowrap">Year to Date</button>
             </div>
 
             <!-- Dual Month View -->
             <div class="space-y-3">
                 <div class="flex items-center justify-between pb-2 border-b border-slate-100 dark:border-slate-800">
-                    <button type="button" @onclick="PrevMonth" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+                    <button type="button" aria-label="Previous month" @onclick="PrevMonth" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300">
                         ◀
                     </button>
                     <span class="text-xs font-bold font-mono text-slate-800 dark:text-slate-200">
                         @_viewDate.ToString("MMMM yyyy")
                     </span>
-                    <button type="button" @onclick="NextMonth" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-500">
+                    <button type="button" aria-label="Next month" @onclick="NextMonth" class="p-1 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-300">
                         ▶
                     </button>
                 </div>
 
                 <!-- Days of Week Header -->
-                <div class="grid grid-cols-7 gap-1 text-center text-[10px] font-bold text-slate-400">
-                    <div>Su</div><div>Mo</div><div>Tu</div><div>We</div><div>Th</div><div>Fr</div><div>Sa</div>
+                <div class="grid grid-cols-7 gap-1 text-center text-xs font-bold text-slate-500 dark:text-slate-400">
+                    <div>Sun</div><div>Mon</div><div>Tue</div><div>Wed</div><div>Thu</div><div>Fri</div><div>Sat</div>
                 </div>
 
                 <!-- Calendar Days Grid -->
-                <div class="grid grid-cols-7 gap-1 text-center text-xs">
+                <div class="grid grid-cols-7 gap-1 text-center text-sm" role="group" aria-label="Choose dates">
                     @for (int i = 0; i < GetLeadingEmptyDays(); i++)
                     {
                         <div class="h-7 w-7"></div>
@@ -68,13 +72,16 @@
                     @for (int day = 1; day <= DateTime.DaysInMonth(_viewDate.Year, _viewDate.Month); day++)
                     {
                         var currDate = new DateTime(_viewDate.Year, _viewDate.Month, day);
-                        var isStart = currDate.Date == StartDate.Date;
-                        var isEnd = currDate.Date == EndDate.Date;
-                        var isInRange = currDate.Date > StartDate.Date && currDate.Date < EndDate.Date;
+                        var isStart = currDate.Date == _startDate.Date;
+                        var isEnd = currDate.Date == _endDate.Date;
+                        var isInRange = currDate.Date > _startDate.Date && currDate.Date < _endDate.Date;
 
                         <button type="button"
                                 @onclick="() => HandleDateClick(currDate)"
-                                class="h-7 w-7 rounded-lg text-xs font-mono font-medium transition @(isStart || isEnd ? "bg-brand-600 text-white font-bold shadow-xs" : isInRange ? "bg-brand-500/15 text-brand-700 dark:text-brand-300 rounded-none" : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200")">
+                                aria-label="@currDate.ToString("dddd, MMMM d, yyyy")"
+                                aria-pressed="@(isStart || isEnd)"
+                                disabled="@(Disabled || (MinDate.HasValue && currDate.Date < MinDate.Value.Date) || (MaxDate.HasValue && currDate.Date > MaxDate.Value.Date))"
+                                class="h-8 w-8 rounded-lg text-sm font-mono font-medium transition disabled:opacity-40 disabled:cursor-not-allowed @(isStart || isEnd ? "bg-brand-600 text-white font-bold shadow-xs" : isInRange ? "bg-brand-500/15 text-brand-700 dark:text-brand-300 rounded-none" : "hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200")">
                             @day
                         </button>
                     }
@@ -82,8 +89,8 @@
 
                 <!-- Action Footer -->
                 <div class="flex items-center justify-between pt-2 border-t border-slate-100 dark:border-slate-800">
-                    <span class="text-[11px] font-mono text-slate-500">
-                        @StartDate.ToString("MM/dd") &ndash; @EndDate.ToString("MM/dd")
+                    <span class="text-xs font-mono text-slate-700 dark:text-slate-300">
+                        @_startDate.ToString("MM/dd") &ndash; @_endDate.ToString("MM/dd")
                     </span>
                     <button type="button" @onclick="ClosePopover" class="px-3 py-1 rounded-lg text-xs font-semibold bg-brand-600 text-white shadow-xs">
                         Done
@@ -98,15 +105,62 @@
     [Parameter] public string? Label { get; set; } = "Date Range Selection";
     [Parameter] public DateTime StartDate { get; set; } = DateTime.Today.AddDays(-14);
     [Parameter] public DateTime EndDate { get; set; } = DateTime.Today;
+    [Parameter] public EventCallback<DateTime> StartDateChanged { get; set; }
+    [Parameter] public EventCallback<DateTime> EndDateChanged { get; set; }
+    [Parameter] public DateTime? MinDate { get; set; }
+    [Parameter] public DateTime? MaxDate { get; set; }
+    [Parameter] public bool Disabled { get; set; }
     [Parameter] public string CustomClass { get; set; } = "";
     [Parameter] public EventCallback<(DateTime Start, DateTime End)> OnRangeSelected { get; set; }
 
-    private bool IsOpen = false;
+    private bool IsOpen;
     private DateTime _viewDate = DateTime.Today;
-    private bool _isPickingEnd = false;
+    private DateTime _startDate;
+    private DateTime _endDate;
+    private DateTime _lastParameterStart;
+    private DateTime _lastParameterEnd;
+    private bool _parametersInitialized;
+    private bool _isPickingEnd;
+    private int InclusiveDays => Math.Max(0, (_endDate.Date - _startDate.Date).Days + 1);
 
-    private void TogglePopover() => IsOpen = !IsOpen;
-    private void ClosePopover() => IsOpen = false;
+    protected override void OnParametersSet()
+    {
+        if (!_parametersInitialized || StartDate != _lastParameterStart)
+        {
+            _startDate = StartDate.Date;
+            _lastParameterStart = StartDate;
+        }
+
+        if (!_parametersInitialized || EndDate != _lastParameterEnd)
+        {
+            _endDate = EndDate.Date;
+            _lastParameterEnd = EndDate;
+        }
+
+        _parametersInitialized = true;
+        if (Disabled) ClosePopover();
+    }
+
+    private void TogglePopover()
+    {
+        if (Disabled) return;
+        if (IsOpen)
+        {
+            ClosePopover();
+        }
+        else
+        {
+            _viewDate = _startDate;
+            _isPickingEnd = false;
+            IsOpen = true;
+        }
+    }
+
+    private void ClosePopover()
+    {
+        IsOpen = false;
+        _isPickingEnd = false;
+    }
 
     private void PrevMonth() => _viewDate = _viewDate.AddMonths(-1);
     private void NextMonth() => _viewDate = _viewDate.AddMonths(1);
@@ -117,49 +171,58 @@
         return (int)firstDayOfMonth.DayOfWeek;
     }
 
-    private void HandleDateClick(DateTime date)
+    private async Task HandleDateClick(DateTime date)
     {
-        if (!_isPickingEnd || date < StartDate)
+        if (Disabled || (MinDate.HasValue && date.Date < MinDate.Value.Date) ||
+            (MaxDate.HasValue && date.Date > MaxDate.Value.Date))
         {
-            StartDate = date;
-            EndDate = date;
+            return;
+        }
+
+        if (!_isPickingEnd || date.Date < _startDate.Date)
+        {
+            _startDate = date.Date;
+            _endDate = date.Date;
             _isPickingEnd = true;
+            await StartDateChanged.InvokeAsync(_startDate);
+            await EndDateChanged.InvokeAsync(_endDate);
         }
         else
         {
-            EndDate = date;
+            _endDate = date.Date;
             _isPickingEnd = false;
-            OnRangeSelected.InvokeAsync((StartDate, EndDate));
+            await EndDateChanged.InvokeAsync(_endDate);
+            await OnRangeSelected.InvokeAsync((_startDate, _endDate));
+            IsOpen = false;
         }
     }
 
-    private void SelectPreset(string preset)
+    private async Task SelectPreset(string preset)
     {
         var today = DateTime.Today;
-        switch (preset)
+        var (start, end) = preset switch
         {
-            case "today":
-                StartDate = today;
-                EndDate = today;
-                break;
-            case "7days":
-                StartDate = today.AddDays(-6);
-                EndDate = today;
-                break;
-            case "30days":
-                StartDate = today.AddDays(-29);
-                EndDate = today;
-                break;
-            case "thisMonth":
-                StartDate = new DateTime(today.Year, today.Month, 1);
-                EndDate = today;
-                break;
-            case "ytd":
-                StartDate = new DateTime(today.Year, 1, 1);
-                EndDate = today;
-                break;
-        }
+            "today" => (today, today),
+            "7days" => (today.AddDays(-6), today),
+            "30days" => (today.AddDays(-29), today),
+            "thisMonth" => (new DateTime(today.Year, today.Month, 1), today),
+            "ytd" => (new DateTime(today.Year, 1, 1), today),
+            _ => (_startDate, _endDate)
+        };
+        _startDate = Clamp(start);
+        _endDate = Clamp(end);
+        if (_endDate < _startDate) _endDate = _startDate;
         _isPickingEnd = false;
-        OnRangeSelected.InvokeAsync((StartDate, EndDate));
+        await StartDateChanged.InvokeAsync(_startDate);
+        await EndDateChanged.InvokeAsync(_endDate);
+        await OnRangeSelected.InvokeAsync((_startDate, _endDate));
+        IsOpen = false;
+    }
+
+    private DateTime Clamp(DateTime date)
+    {
+        if (MinDate.HasValue && date.Date < MinDate.Value.Date) return MinDate.Value.Date;
+        if (MaxDate.HasValue && date.Date > MaxDate.Value.Date) return MaxDate.Value.Date;
+        return date.Date;
     }
 }

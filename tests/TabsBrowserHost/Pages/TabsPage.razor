@@ -1,0 +1,20 @@
+@page "/"
+@rendermode InteractiveServer
+
+<main><section><h1>Schedule</h1>
+    <TwTabs Tabs="_tabs" @bind-ActiveTabKey="_active" AriaLabel="Schedule">
+        <p>@_active content</p>
+    </TwTabs>
+    <TwTabs Tabs="_tabs" @bind-ActiveTabKey="_pillActive" Variant="pills" AriaLabel="Schedule pills">
+        <p>@_pillActive pill content</p>
+    </TwTabs>
+    @if (_ready) { <span id="interactive-ready">Ready</span> }
+</section></main>
+
+@code {
+    private string? _active = "day";
+    private string? _pillActive = "day";
+    private bool _ready;
+    private readonly TwTabs.TabDefinition[] _tabs = [new("day", "Day", Badge: "7"), new("week", "Week", Badge: "30")];
+    protected override void OnAfterRender(bool firstRender) { if (firstRender) { _ready = true; StateHasChanged(); } }
+}

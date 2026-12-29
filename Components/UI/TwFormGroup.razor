@@ -4,7 +4,7 @@
         @if (Collapsible)
         {
             <button type="button" @onclick="() => _open = !_open" aria-expanded="@_open.ToString().ToLowerInvariant()" aria-controls="@_id" data-testid="form-group-toggle"
-                    class="inline-flex items-center gap-2 text-sm font-black text-slate-900 dark:text-white rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
+                    class="inline-flex items-center gap-2 min-h-[44px] text-sm font-black text-slate-900 dark:text-white rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-brand-500">
                 <span aria-hidden="true" class="inline-block transition-transform motion-reduce:transition-none @(_open ? "rotate-90 rtl:-rotate-90" : "rtl:rotate-180")">›</span>
                 @Title
             </button>

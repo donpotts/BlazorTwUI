@@ -6,7 +6,7 @@
             </div>
             @if (!string.IsNullOrWhiteSpace(BadgeText))
             {
-                <span class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
+                <span class="text-xs font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">
                     @BadgeText
                 </span>
             }
@@ -16,12 +16,12 @@
             @Title
         </h4>
 
-        <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 leading-relaxed">
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 leading-relaxed">
             @Description
         </p>
     </div>
 
-    @if (!string.IsNullOrWhiteSpace(LinkText))
+    @if (OnClick.HasDelegate && !string.IsNullOrWhiteSpace(LinkText))
     {
         <div class="mt-5 pt-4 border-t border-slate-100 dark:border-slate-800/80">
             <button type="button"

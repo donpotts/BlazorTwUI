@@ -3,7 +3,10 @@ namespace BlazorTwUI.Services;
 using System.Text.Json;
 using Microsoft.JSInterop;
 
-public sealed record ThreadMessage(string Role, string Text);
+public sealed record ThreadMessage(string Role, string Text)
+{
+    public string Id { get; init; } = Guid.NewGuid().ToString("N");
+}
 
 public sealed class AgentThread
 {
@@ -12,6 +15,8 @@ public sealed class AgentThread
     public DateTime UpdatedUtc { get; set; } = DateTime.UtcNow;
     public bool Pinned { get; set; }
     public bool Archived { get; set; }
+    public string? StandardThreadId { get; set; }
+    public string? CoachThreadId { get; set; }
     public List<ThreadMessage> Messages { get; set; } = new();
 
     /// <summary>Last message, for the list preview.</summary>
@@ -29,6 +34,15 @@ public interface IAgentThreadStore
     void SetArchived(string id, bool archived);
     void Delete(string id);
     void Append(string id, string role, string text);
+    /// <summary>Appends a message with its conversation identity when the store supports it.</summary>
+    void AppendMessage(string id, ThreadMessage message) => Append(id, message.Role, message.Text);
+    /// <summary>Updates conversation identities. Persistent custom stores should override this to save them.</summary>
+    void SetConversationIds(string id, string standardThreadId, string? coachThreadId)
+    {
+        if (Get(id) is not { } thread) return;
+        thread.StandardThreadId = standardThreadId;
+        thread.CoachThreadId = coachThreadId;
+    }
     string ExportJson();
     void ImportJson(string json);
 }
@@ -93,14 +107,25 @@ public sealed class AgentThreadStore : IAgentThreadStore
         if (_threads.RemoveAll(t => t.Id == id) > 0) Touch();
     }
 
-    public void Append(string id, string role, string text)
+    public void Append(string id, string role, string text) => AppendMessage(id, new ThreadMessage(role, text));
+
+    public void AppendMessage(string id, ThreadMessage message)
     {
-        if (Get(id) is not { } t || string.IsNullOrWhiteSpace(text)) return;
+        if (Get(id) is not { } t || string.IsNullOrWhiteSpace(message.Text)) return;
         // The first user message names the thread.
-        if (t.Messages.Count == 0 && role == "user" && t.Title == "New thread")
-            t.Title = text.Length > 48 ? text[..48].TrimEnd() + "…" : text;
-        t.Messages.Add(new ThreadMessage(role, text));
+        if (t.Messages.Count == 0 && message.Role == "user" && t.Title == "New thread")
+            t.Title = message.Text.Length > 48 ? message.Text[..48].TrimEnd() + "…" : message.Text;
+        t.Messages.Add(message);
         t.UpdatedUtc = DateTime.UtcNow;
+        Touch();
+    }
+
+    public void SetConversationIds(string id, string standardThreadId, string? coachThreadId)
+    {
+        if (Get(id) is not { } thread) return;
+        if (thread.StandardThreadId == standardThreadId && thread.CoachThreadId == coachThreadId) return;
+        thread.StandardThreadId = standardThreadId;
+        thread.CoachThreadId = coachThreadId;
         Touch();
     }
 

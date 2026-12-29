@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Text;
 using BlazorTwUI.Models;
 using BlazorTwUI.Services;
@@ -46,8 +45,7 @@ public class PdfEngineTests
 
         byte[] flattenedBytes = PdfEngineService.GeneratePdfBytes(doc, isFlattened: true);
         string content = Encoding.ASCII.GetString(flattenedBytes);
-        Assert.Contains("OFFICIALLY FLATTENED", content);
-        Assert.Contains("ISO 32000-1 STATIC STREAM", content);
+        Assert.Contains("FLATTENED DOCUMENT", content);
     }
 
     [Fact]
@@ -359,31 +357,30 @@ public class PdfEngineTests
     }
 
     [Fact]
-    public void GenerateAllSamplePdfsToDisk_ForPrinting()
+    public void GenerateAllSamplePdfs_InMemory()
     {
-        string outDir = @"C:\repos\BlazorTwUI\docs\sample_pdfs";
-        Directory.CreateDirectory(outDir);
+        static void AssertPdf(byte[] bytes) => Assert.StartsWith("%PDF-1.4", Encoding.ASCII.GetString(bytes, 0, 8));
 
         // 1. Master Services Agreement
         var msa = PdfEngineService.CreateMasterServicesAgreement();
         PdfEngineService.FlattenDocument(msa);
-        File.WriteAllBytes(Path.Combine(outDir, "01_MasterServicesAgreement.pdf"), PdfEngineService.GeneratePdfBytes(msa, isFlattened: true));
+        AssertPdf(PdfEngineService.GeneratePdfBytes(msa, isFlattened: true));
 
         // 2. Commercial Invoice
         var invoice = PdfEngineService.CreateCommercialInvoice("INV-2026-9401", "Acme Global Industries", 24500.00m);
         PdfEngineService.FlattenDocument(invoice);
-        File.WriteAllBytes(Path.Combine(outDir, "02_CommercialInvoice.pdf"), PdfEngineService.GeneratePdfBytes(invoice, isFlattened: true));
+        AssertPdf(PdfEngineService.GeneratePdfBytes(invoice, isFlattened: true));
 
         // 3. Mutual NDA with Watermark & Bates
         var nda = PdfEngineService.CreateNonDisclosureAgreement("Apex Cloud Technologies", "Frontier Data Corp");
         nda.Watermark = new PdfWatermarkOptions { Enabled = true, Text = "CONFIDENTIAL", Opacity = 0.15, RotationDegrees = 45 };
         nda.BatesNumbering = new PdfBatesOptions { Enabled = true, Prefix = "NDA-", StartNumber = 1, Digits = 6 };
         PdfEngineService.FlattenDocument(nda);
-        File.WriteAllBytes(Path.Combine(outDir, "03_MutualNDA_Watermark_Bates.pdf"), PdfEngineService.GeneratePdfBytes(nda, isFlattened: true));
+        AssertPdf(PdfEngineService.GeneratePdfBytes(nda, isFlattened: true));
 
         // 4. Certificate of Completion
         var cert = PdfEngineService.CreateCertificateOfCompletion("Jane M. Doe", "Enterprise Distributed Systems", "Global Software Accreditation Board");
-        File.WriteAllBytes(Path.Combine(outDir, "04_MasteryCertificate.pdf"), PdfEngineService.GeneratePdfBytes(cert, isFlattened: true));
+        AssertPdf(PdfEngineService.GeneratePdfBytes(cert, isFlattened: true));
 
         // 5. Branded DataGrid Report
         var orders = new List<DynamicTestOrder>
@@ -412,7 +409,7 @@ public class PdfEngineTests
             }
         };
 
-        File.WriteAllBytes(Path.Combine(outDir, "05_BrandedDataReport.pdf"), DataToPdfExporter.ExportFromCollection(orders, reportOptions));
+        AssertPdf(DataToPdfExporter.ExportFromCollection(orders, reportOptions));
     }
 
     [Fact]
@@ -425,7 +422,7 @@ public class PdfEngineTests
         var pdfBytes = PdfEngineService.GeneratePdfBytes(msa, isFlattened: true);
         var pdfText = System.Text.Encoding.UTF8.GetString(pdfBytes);
 
-        Assert.Contains("OFFICIALLY FLATTENED & CERTIFIED", pdfText);
+        Assert.Contains("FLATTENED DOCUMENT", pdfText);
 
         var rectMatches = System.Text.RegularExpressions.Regex.Matches(
             pdfText,

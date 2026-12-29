@@ -13,8 +13,11 @@ public sealed class AgentRunSession
     private static readonly JsonSerializerOptions AuditJson = new() { WriteIndented = true, PropertyNamingPolicy = JsonNamingPolicy.CamelCase };
 
     private readonly IAgentTransport _transport;
+    private readonly string _threadId;
+    private string? _coachThreadId;
     private readonly Dictionary<string, string> _state = new();
     private readonly List<TimelineItem> _timeline = new();
+    private readonly List<AgentConversationMessage> _messages = new();
     private readonly List<AuditEntry> _audit = new();
     private readonly HashSet<string> _changedKeys = new();
     private readonly Dictionary<string, TaskCompletionSource<ApprovalDecision>> _pending = new();
@@ -25,7 +28,17 @@ public sealed class AgentRunSession
     private bool _takeoverRequested;
     private AgentMessage? _openMessage;
 
-    public AgentRunSession(IAgentTransport transport) => _transport = transport;
+    public AgentRunSession(IAgentTransport transport, string? threadId = null, string? coachThreadId = null,
+        IEnumerable<ThreadMessage>? history = null)
+    {
+        _transport = transport;
+        _threadId = string.IsNullOrWhiteSpace(threadId) ? Guid.NewGuid().ToString("N") : threadId;
+        _coachThreadId = coachThreadId;
+        if (history is not null)
+            _messages.AddRange(history.Where(m => m.Role is "user" or "assistant" && !string.IsNullOrWhiteSpace(m.Text))
+                .Select(m => new AgentConversationMessage(
+                    string.IsNullOrWhiteSpace(m.Id) ? Guid.NewGuid().ToString("N") : m.Id, m.Role, m.Text)));
+    }
 
     public event Action? Changed;
 
@@ -34,7 +47,10 @@ public sealed class AgentRunSession
 
     public AgentRunStatus Status { get; private set; } = AgentRunStatus.Idle;
     public string? Error { get; private set; }
+    public string ThreadId => _threadId;
+    public string? CoachThreadId => _coachThreadId;
     public IReadOnlyList<TimelineItem> Timeline => _timeline;
+    public IReadOnlyList<AgentConversationMessage> Messages => _messages;
     public IReadOnlyList<AuditEntry> Audit => _audit;
     public IReadOnlyDictionary<string, string> State => _state;
     public IReadOnlySet<string> RecentlyChangedKeys => _changedKeys;
@@ -47,17 +63,19 @@ public sealed class AgentRunSession
         _timeline.OfType<ToolCallRecord>().Where(t => t.Status == ToolCallStatus.AwaitingApproval);
 
     /// <summary>Runs one agent turn to completion. Completes when the run finishes, fails or is cancelled.</summary>
-    public async Task RunAsync(string prompt, CancellationToken ct = default)
+    public async Task RunAsync(string prompt, CancellationToken ct = default, string? messageId = null)
     {
         if (IsActive) throw new InvalidOperationException("A run is already in progress.");
 
         ResetForNewRun();
         _cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
         _timeline.Add(new AgentMessage { Role = "user", Content = prompt });
+        _messages.Add(new AgentConversationMessage(
+            string.IsNullOrWhiteSpace(messageId) ? Guid.NewGuid().ToString("N") : messageId, "user", prompt));
         Record(AuditActor.Human, "run.start", prompt);
         SetStatus(AgentRunStatus.Running);
 
-        var context = new AgentRunContext(_state);
+        var context = new AgentRunContext(_state, _threadId, _coachThreadId, _messages.ToArray());
         try
         {
             await using var events = _transport.RunAsync(prompt, context, _cts.Token).GetAsyncEnumerator(_cts.Token);
@@ -89,6 +107,10 @@ public sealed class AgentRunSession
         }
         finally
         {
+            foreach (var reply in _timeline.OfType<AgentMessage>()
+                .Where(m => m.Role == "assistant" && !string.IsNullOrWhiteSpace(m.Content)))
+                _messages.Add(new AgentConversationMessage(reply.Id, "assistant", reply.Content));
+            _coachThreadId = context.CoachThreadId;
             _takeoverRequested = false;
             _resume = null;
             _cts?.Dispose();
@@ -104,14 +126,14 @@ public sealed class AgentRunSession
             throw new ArgumentException("Edited arguments are not valid JSON.", nameof(editedArgsJson));
 
         var edited = editedArgsJson is not null && editedArgsJson != Call(callId)?.ArgsJson;
-        Record(AuditActor.Human, "tool.approve", edited ? $"{Call(callId)?.Name}: approved with edited arguments {editedArgsJson}" : $"{Call(callId)?.Name}: approved");
+        if (edited && Call(callId)?.CanEditArguments == false)
+            throw new InvalidOperationException("This server does not accept edited arguments.");
         tcs.TrySetResult(new ApprovalDecision(true, null, edited ? editedArgsJson : null));
     }
 
     public void Reject(string callId, string? reason = null)
     {
         if (!_pending.TryGetValue(callId, out var tcs)) return;
-        Record(AuditActor.Human, "tool.reject", $"{Call(callId)?.Name}: rejected{(string.IsNullOrWhiteSpace(reason) ? "" : $" ({reason})")}");
         tcs.TrySetResult(new ApprovalDecision(false, reason));
     }
 
@@ -176,9 +198,15 @@ public sealed class AgentRunSession
                 break;
 
             case AgUiEventType.TextDelta:
+                if (_openMessage is not null && !string.IsNullOrWhiteSpace(e.Id) && _openMessage.Id != e.Id)
+                    CloseMessage();
                 if (_openMessage is null)
                 {
-                    _openMessage = new AgentMessage { IsStreaming = true };
+                    _openMessage = new AgentMessage
+                    {
+                        Id = string.IsNullOrWhiteSpace(e.Id) ? Guid.NewGuid().ToString("N") : e.Id,
+                        IsStreaming = true
+                    };
                     _timeline.Add(_openMessage);
                 }
                 _openMessage.Content += e.Text;
@@ -198,8 +226,17 @@ public sealed class AgentRunSession
                 Notify();
                 break;
 
-            case AgUiEventType.ToolCallEnd:
+            case AgUiEventType.ApprovalRequired:
+                var required = Call(e.Id) ?? throw new InvalidOperationException("Approval refers to an unknown tool call.");
+                required.RequiresApproval = true;
+                required.CanEditArguments = false;
+                if (e.Text is not null) required.ArgsJson = e.Text;
                 await HandleToolEndAsync(e.Id!, context);
+                break;
+
+            case AgUiEventType.ToolCallEnd:
+                if (context.DecisionFor(e.Id!) is null)
+                    await HandleToolEndAsync(e.Id!, context);
                 break;
 
             case AgUiEventType.ToolCallResult:
@@ -213,16 +250,40 @@ public sealed class AgentRunSession
                 Notify();
                 break;
 
-            case AgUiEventType.StateDelta:
+            case AgUiEventType.StateSnapshot:
                 if (e.State is not null)
                 {
                     _changedKeys.Clear();
+                    foreach (var key in _state.Keys.Except(e.State.Keys))
+                        _changedKeys.Add(key);
                     foreach (var (key, value) in e.State)
+                        if (!_state.TryGetValue(key, out var previous) || previous != value)
+                            _changedKeys.Add(key);
+                    _state.Clear();
+                    foreach (var (key, value) in e.State) _state[key] = value;
+                    Record(AuditActor.Agent, "state.snapshot", string.Join(", ", _changedKeys));
+                }
+                Notify();
+                break;
+
+            case AgUiEventType.StateDelta:
+                if (e.State is not null || e.RemovedStateKeys is not null)
+                {
+                    _changedKeys.Clear();
+                    foreach (var key in e.RemovedStateKeys ?? [])
                     {
-                        _state[key] = value;
+                        _state.Remove(key);
                         _changedKeys.Add(key);
                     }
-                    Record(AuditActor.Agent, "state.update", string.Join(", ", e.State.Select(kv => $"{kv.Key}={kv.Value}")));
+                    if (e.State is not null)
+                        foreach (var (key, value) in e.State)
+                        {
+                            _state[key] = value;
+                            _changedKeys.Add(key);
+                        }
+                    var entries = e.State?.Select(kv => $"{kv.Key}={kv.Value}") ?? [];
+                    Record(AuditActor.Agent, "state.update",
+                        string.Join(", ", entries.Concat((e.RemovedStateKeys ?? []).Select(key => $"{key} removed"))));
                 }
                 Notify();
                 break;
@@ -259,9 +320,23 @@ public sealed class AgentRunSession
         ApprovalDecision decision;
         using (_cts!.Token.Register(() => tcs.TrySetCanceled()))
         {
-            try { decision = await tcs.Task; }
+            try
+            {
+                var serverEnded = context.ServerApprovalEnded(callId);
+                if (serverEnded is not null &&
+                    await Task.WhenAny(tcs.Task, serverEnded) == serverEnded && !tcs.Task.IsCompleted)
+                    throw new InvalidOperationException("The server ended this approval before your decision was received.");
+                decision = await tcs.Task;
+            }
             finally { _pending.Remove(callId); }
         }
+
+        if (decision.Approved)
+            Record(AuditActor.Human, "tool.approve", decision.EditedArgsJson is not null
+                ? $"{call.Name}: approved with edited arguments {decision.EditedArgsJson}"
+                : $"{call.Name}: approved");
+        else
+            Record(AuditActor.Human, "tool.reject", $"{call.Name}: rejected{(string.IsNullOrWhiteSpace(decision.Reason) ? "" : $" ({decision.Reason})")}");
 
         context.Record(callId, decision);
         if (decision.Approved)

@@ -7,6 +7,13 @@
 @inject TwOpenTelemetryService OtelService
 @implements IAsyncDisposable
 
+<style>
+    @@media (max-width: 639px) {
+        .tw-dashboard-actions { flex-wrap: wrap; justify-content: flex-end; max-width: 100%; }
+        .tw-dashboard-actions button { min-width: 44px; min-height: 44px; }
+    }
+</style>
+
 <div class="tw-dashboard-root space-y-6 @Class" id="@_dashboardContainerId">
     <!-- Dashboard Top Action & Control Toolbar -->
     <div class="p-4 sm:p-5 rounded-3xl bg-slate-900 border border-slate-800 text-white shadow-2xl flex flex-col lg:flex-row lg:items-center justify-between gap-4">
@@ -74,29 +81,35 @@
             <span class="text-base">📱</span>
             <span><strong>Mobile First:</strong> Touch &amp; drag the <strong class="font-mono">⠿ grip handle</strong> or use the <strong>⬆️ ⬇️ tap buttons</strong> to rearrange cards.</span>
         </div>
-        <button type="button" @onclick="ToggleLockAsync" class="font-bold underline text-[11px] shrink-0 ml-2">
+        <button type="button" @onclick="ToggleLockAsync" class="font-bold underline text-xs shrink-0 ml-2">
             @(IsLocked ? "Unlock" : "Lock Scroll")
         </button>
     </div>
+
+    <span id="@($"{_dashboardContainerId}-instructions")" class="sr-only">Use arrow keys to move this card. Hold Shift and use arrow keys to resize it.</span>
+    <span class="sr-only" aria-live="polite" data-dashboard-announcement></span>
 
     <!-- Main GridStack Container -->
     <div class="tw-dashboard-container relative w-full min-w-0 min-h-[400px]">
         <div class="grid-stack w-full"></div>
     </div>
 
-    <!-- Hidden Content Placeholders (Cloned into GridStack widgets) -->
-    <div style="display: none;" id="tw-card-content-placeholders">
+    <!-- Blazor-owned card content moves into the GridStack widgets after rendering. -->
+    <div style="display: none;" class="tw-card-content-placeholders">
         @foreach (var card in _currentLayout)
         {
-            <div id="content-for-@card.Id" class="h-full w-full">
+            <div data-card-placeholder="@card.Id" class="h-full w-full" @key="card.Id">
                 <div class="h-full flex flex-col rounded-2xl bg-white dark:bg-slate-900 border border-slate-200/90 dark:border-slate-800 shadow-sm hover:shadow-md hover:border-slate-300 dark:hover:border-slate-700 transition-all overflow-hidden group">
                     <!-- Card Header with Drag Handle & Actions -->
-                    <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2 shrink-0 bg-slate-50/70 dark:bg-slate-950/40 select-none">
+                    <div class="px-4 py-3 border-b border-slate-100 dark:border-slate-800 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-2 shrink-0 bg-slate-50/70 dark:bg-slate-950/40 select-none">
                         <!-- Left: Drag Handle & Title -->
                         <div class="flex items-center gap-2 min-w-0">
                             <!-- Mobile-First Touch Drag Handle -->
-                            <div class="move-handle p-1.5 -ml-1 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-200 dark:hover:bg-slate-800 cursor-grab active:cursor-grabbing transition shrink-0"
-                                 title="Drag to rearrange card (Touch &amp; Desktop)">
+                            <div role="button" tabindex="0" class="move-handle p-1.5 -ml-1 rounded-lg text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 hover:bg-slate-200 dark:hover:bg-slate-800 cursor-grab active:cursor-grabbing transition shrink-0"
+                                    aria-label="Move @card.Title" aria-describedby="@($"{_dashboardContainerId}-instructions")"
+                                    aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Shift+ArrowLeft Shift+ArrowRight Shift+ArrowUp Shift+ArrowDown"
+                                    style="min-width:44px;min-height:44px;display:flex;align-items:center;justify-content:center"
+                                    title="Drag or use arrow keys to move this card">
                                 <svg class="w-4 h-4" viewBox="0 0 20 20" fill="currentColor">
                                     <path d="M7 2a2 2 0 100 4 2 2 0 000-4zM7 8a2 2 0 100 4 2 2 0 000-4zM7 14a2 2 0 100 4 2 2 0 000-4zM13 2a2 2 0 100 4 2 2 0 000-4zM13 8a2 2 0 100 4 2 2 0 000-4zM13 14a2 2 0 100 4 2 2 0 000-4z" />
                                 </svg>
@@ -120,14 +133,14 @@
                         </div>
 
                         <!-- Right: Mobile Tap Steppers, Config, Collapse & Delete -->
-                        <div class="flex items-center gap-1 shrink-0 font-sans">
+                        <div class="tw-dashboard-actions flex items-center gap-1 shrink-0 font-sans self-end sm:self-auto">
                             <!-- Mobile 1-Tap Quick Move Buttons -->
                             <div class="flex items-center sm:hidden text-slate-400">
-                                <button type="button" data-tw-action="moveup" data-card-id="@card.Id" @onclick="() => MoveCardUpAsync(card.Id)"
+                                <button type="button" data-tw-action="moveup" data-card-id="@card.Id" @onclick="() => MoveCardUpAsync(card.Id)" aria-label="Move @card.Title up"
                                         class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-[11px]" title="Move Card Up">
                                     ⬆️
                                 </button>
-                                <button type="button" data-tw-action="movedown" data-card-id="@card.Id" @onclick="() => MoveCardDownAsync(card.Id)"
+                                <button type="button" data-tw-action="movedown" data-card-id="@card.Id" @onclick="() => MoveCardDownAsync(card.Id)" aria-label="Move @card.Title down"
                                         class="p-1 rounded hover:bg-slate-200 dark:hover:bg-slate-800 text-[11px]" title="Move Card Down">
                                     ⬇️
                                 </button>
@@ -157,7 +170,7 @@
                     </div>
 
                     <!-- Card Body -->
-                    <div class="flex-1 p-4 overflow-y-auto min-w-0">
+                    <div class="flex-1 p-4 overflow-y-auto min-w-0" tabindex="0" role="region" aria-label="@($"{card.Title} content")">
                         @if (CardRenderer != null)
                         {
                             @CardRenderer(card)
@@ -451,14 +464,7 @@
             if (!string.IsNullOrEmpty(savedJson))
             {
                 var savedCards = JsonSerializer.Deserialize<List<TwDashboardCard>>(savedJson);
-                if (savedCards != null && savedCards.Any())
-                {
-                    _currentLayout = savedCards;
-                }
-                else
-                {
-                    _currentLayout = GetDefaultCrmLayout();
-                }
+                _currentLayout = savedCards ?? InitialLayoutFactory?.Invoke() ?? GetDefaultCrmLayout();
             }
             else
             {
@@ -680,25 +686,24 @@
 
     public async Task MoveCardUpAsync(string cardId)
     {
-        var index = _currentLayout.FindIndex(c => c.Id == cardId);
-        if (index > 0)
-        {
-            var temp = _currentLayout[index];
-            _currentLayout[index] = _currentLayout[index - 1];
-            _currentLayout[index - 1] = temp;
-            await ReloadGridAsync();
-        }
+        await MoveCardRelativeAsync(cardId, -1);
     }
 
     public async Task MoveCardDownAsync(string cardId)
     {
-        var index = _currentLayout.FindIndex(c => c.Id == cardId);
-        if (index >= 0 && index < _currentLayout.Count - 1)
+        await MoveCardRelativeAsync(cardId, 1);
+    }
+
+    private async Task MoveCardRelativeAsync(string cardId, int direction)
+    {
+        if (IsLocked || _jsModule == null) return;
+        try
         {
-            var temp = _currentLayout[index];
-            _currentLayout[index] = _currentLayout[index + 1];
-            _currentLayout[index + 1] = temp;
-            await ReloadGridAsync();
+            await _jsModule.InvokeVoidAsync("moveRelative", $"#{_dashboardContainerId}", cardId, direction);
+        }
+        catch (JSException ex)
+        {
+            Console.WriteLine($"[TwDashboard] move error: {ex.Message}");
         }
     }
 

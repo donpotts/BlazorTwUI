@@ -2,9 +2,10 @@
     <!-- Mobile: Simple Previous / Page info / Next -->
     <div class="flex items-center justify-between w-full sm:hidden">
         <button type="button"
+            aria-label="Previous page"
                 disabled="@(CurrentPage <= 1)"
                 @onclick="() => ChangePage(CurrentPage - 1)"
-                class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:pointer-events-none active:scale-95">
+                class="inline-flex min-w-[44px] min-h-[44px] items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:pointer-events-none active:scale-95">
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
             </svg>
@@ -16,9 +17,10 @@
         </span>
 
         <button type="button"
+                aria-label="Next page"
                 disabled="@(CurrentPage >= TotalPages)"
                 @onclick="() => ChangePage(CurrentPage + 1)"
-                class="inline-flex items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:pointer-events-none active:scale-95">
+                class="inline-flex min-w-[44px] min-h-[44px] items-center gap-1 px-3 py-2 rounded-xl text-xs font-medium border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 disabled:opacity-40 disabled:pointer-events-none active:scale-95">
             <span>Next</span>
             <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
@@ -37,7 +39,7 @@
                     disabled="@(CurrentPage <= 1)"
                     @onclick="() => ChangePage(CurrentPage - 1)"
                     aria-label="Previous Page"
-                    class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition">
+                    class="min-w-[44px] min-h-[44px] p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7" />
                 </svg>
@@ -54,7 +56,9 @@
                     var isCurrent = pageNumber == CurrentPage;
                     <button type="button"
                             @onclick="() => ChangePage(pageNumber)"
-                            class="min-w-[36px] h-9 px-3 rounded-xl text-xs font-medium transition-all @(isCurrent ? "bg-brand-600 text-white shadow-xs font-semibold" : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")">
+                            aria-label="Go to page @pageNumber"
+                            aria-current="@(isCurrent ? "page" : null)"
+                            class="min-w-[44px] min-h-[44px] px-3 rounded-xl text-xs font-medium transition-all @(isCurrent ? "bg-brand-600 text-white shadow-xs font-semibold" : "text-slate-700 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800")">
                         @pageNumber
                     </button>
                 }
@@ -64,7 +68,7 @@
                     disabled="@(CurrentPage >= TotalPages)"
                     @onclick="() => ChangePage(CurrentPage + 1)"
                     aria-label="Next Page"
-                    class="p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition">
+                    class="min-w-[44px] min-h-[44px] p-2 rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-800 disabled:opacity-40 disabled:pointer-events-none transition">
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
                     <path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7" />
                 </svg>

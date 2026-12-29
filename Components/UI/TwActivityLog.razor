@@ -1,10 +1,15 @@
 @* What the agent is doing on its machine, newest last computer/activity-log; own implementation). Announces politely; auto-follows the tail. *@
+@implements IAsyncDisposable
+@using Microsoft.JSInterop
+@using Microsoft.Extensions.Logging
+@inject IJSRuntime JS
+@inject ILogger<TwActivityLog> Logger
 <section aria-label="@Label" class="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 @Class" data-testid="activity-log">
     <header class="flex items-center justify-between px-4 py-2 border-b border-slate-200 dark:border-slate-800">
         <h3 class="text-sm font-black text-slate-900 dark:text-white">@Label</h3>
         <span class="text-xs text-slate-600 dark:text-slate-400" data-testid="activity-count">@Entries.Count event@(Entries.Count == 1 ? "" : "s")</span>
     </header>
-    <div class="max-h-64 overflow-y-auto" role="log" aria-live="polite" aria-label="@Label entries" tabindex="0" data-testid="activity-entries">
+    <div @ref="_entriesElement" class="max-h-64 overflow-y-auto" role="log" aria-live="polite" aria-label="@Label entries" tabindex="0" data-testid="activity-entries">
     <ol class="divide-y divide-slate-100 dark:divide-slate-800">
         @if (Entries.Count == 0)
         {
@@ -13,7 +18,7 @@
         @foreach (var e in Entries)
         {
             <li class="px-4 py-2 flex items-start gap-3 text-sm" data-testid="activity-entry" data-kind="@e.Kind">
-                <span class="mt-0.5 text-[10px] font-bold uppercase px-1.5 py-0.5 rounded shrink-0 @KindClass(e.Kind)">@e.Kind</span>
+                <span class="mt-0.5 text-xs font-bold px-1.5 py-0.5 rounded shrink-0 @KindClass(e.Kind)">@KindLabel(e.Kind)</span>
                 <span class="flex-1 min-w-0">
                     <span class="block text-slate-900 dark:text-slate-100 break-words">@e.Text</span>
                     @if (!string.IsNullOrEmpty(e.Detail))
@@ -34,6 +39,77 @@
     [Parameter, EditorRequired] public IReadOnlyList<ActivityEntry> Entries { get; set; } = Array.Empty<ActivityEntry>();
     [Parameter] public string Label { get; set; } = "Agent activity";
     [Parameter] public string? Class { get; set; }
+
+    private ElementReference _entriesElement;
+    private IJSObjectReference? _module;
+    private ActivityEntry[]? _renderedEntries;
+    private bool _busy, _followPending, _disposed;
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        var current = Entries.ToArray();
+        if (_renderedEntries is null || !_renderedEntries.SequenceEqual(current))
+        {
+            _renderedEntries = current;
+            _followPending = true;
+        }
+        if (_disposed || _busy || !_followPending) return;
+
+        _busy = true;
+        _followPending = false;
+        try
+        {
+            var path = typeof(TwActivityLog).Assembly.GetName().Name == "BlazorTwUI"
+                ? "./js/tw-activity-log.mjs" : "./_content/MyUI.TwUI.Blazor/js/tw-activity-log.mjs";
+            _module ??= await JS.InvokeAsync<IJSObjectReference>("import", path);
+            if (!_disposed) await _module.InvokeVoidAsync("followTail", _entriesElement);
+        }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException) { }
+        catch (JSException ex) { Logger.LogWarning(ex, "Unable to follow the activity log."); }
+        finally
+        {
+            _busy = false;
+            if (_disposed) await DisposeModuleAsync();
+            else if (_followPending) await InvokeAsync(StateHasChanged);
+        }
+    }
+
+    public async ValueTask DisposeAsync()
+    {
+        _disposed = true;
+        if (!_busy) await DisposeModuleAsync();
+    }
+
+    private async ValueTask DisposeModuleAsync()
+    {
+        var module = _module;
+        _module = null;
+        if (module is null) return;
+        try { await module.DisposeAsync(); }
+        catch (Exception ex) when (ex is JSDisconnectedException or TaskCanceledException) { }
+        catch (JSException ex) { Logger.LogWarning(ex, "Unable to release the activity log module."); }
+    }
+
+    private static readonly HashSet<string> Acronyms = new(StringComparer.Ordinal)
+    {
+        "AI", "API", "URL", "UI", "HTTP", "HTTPS", "JSON", "CSV", "ID", "SMS"
+    };
+
+    private static string KindLabel(string kind)
+    {
+        var words = System.Text.RegularExpressions.Regex.Replace(kind, @"([\p{Ll}\p{N}])(\p{Lu})", "$1 $2");
+        words = System.Text.RegularExpressions.Regex.Replace(words, @"(\p{Lu})(\p{Lu}\p{Ll})", "$1 $2");
+        words = System.Text.RegularExpressions.Regex.Replace(words, @"[_.-]+", " ").Trim();
+        return string.Join(" ", System.Text.RegularExpressions.Regex.Split(words, @"\s+")
+            .Where(word => word.Length > 0)
+            .Select((word, index) =>
+            {
+                var upper = word.ToUpperInvariant();
+                if (Acronyms.Contains(upper)) return upper;
+                var lower = word.ToLowerInvariant();
+                return index == 0 ? char.ToUpperInvariant(lower[0]) + lower[1..] : lower;
+            }));
+    }
 
     private static string KindClass(string kind) => kind.ToLowerInvariant() switch
     {

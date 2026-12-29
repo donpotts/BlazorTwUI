@@ -164,6 +164,6 @@ public class AppearancePolicyTests
                 Assert.False(words.Any(char.IsUpper) && words == words.ToUpperInvariant() && words.Length > 3, words);
             }
         }
-        Assert.Equal("Clean and crisp", AppearanceWords.Value(AppearanceFacet.Look, "twui"));
+        Assert.Equal("TwUI", AppearanceWords.Value(AppearanceFacet.Look, "twui"));
     }
 }

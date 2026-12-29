@@ -11,6 +11,10 @@ namespace BlazorTwUI.Tests;
 /// </summary>
 public class VirtualizationTests : TestContext
 {
+    private readonly Virtualize11Interop _virtualizer = new();
+
+    public VirtualizationTests() => JSInterop.AddInvocationHandler(_virtualizer);
+
     private sealed record Rec(int No, string Name);
 
     private static List<Rec> Many(int n) => Enumerable.Range(1, n).Select(i => new Rec(i, $"Item {i:D5}")).ToList();
@@ -65,6 +69,10 @@ public class VirtualizationTests : TestContext
         cut.Find("[data-testid=grid-search]").Input("");
         cut.Find("[data-testid=grid-sort][data-col=No]").Click(); // ascending
         cut.Find("[data-testid=grid-sort][data-col=No]").Click(); // descending
+        Assert.Equal("descending", cut.Find("th[data-col=No]").GetAttribute("aria-sort"));
+        // .NET 11 preserves the visible anchor when items reorder; scroll to inspect the first row.
+        cut.InvokeAsync(_virtualizer.ScrollToStart);
+        Assert.Equal("3", cut.Find("table [data-testid=grid-row]").GetAttribute("aria-rowindex"));
         Assert.Equal("Item 05000", Names(cut)[0]);
     }
 

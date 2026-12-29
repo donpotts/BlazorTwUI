@@ -1,0 +1,40 @@
+.btui-kanban-scroll {
+    position: relative;
+    width: 100%;
+    min-width: 0;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    -webkit-overflow-scrolling: touch;
+    touch-action: pan-x pan-y;
+    scrollbar-width: thin;
+}
+
+.btui-kanban-columns {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    width: max-content;
+    min-width: 100%;
+}
+
+.btui-kanban-columns > [data-column-id] {
+    flex: 0 0 clamp(16rem, 22vw, 20rem);
+    width: clamp(16rem, 22vw, 20rem);
+}
+
+.btui-kanban-handle {
+    min-width: 2.75rem;
+    min-height: 2.75rem;
+    touch-action: none;
+}
+
+.btui-kanban-card.is-dragging {
+    pointer-events: none;
+}
+
+@media (max-width: 640px) {
+    .btui-kanban-columns > [data-column-id] {
+        flex-basis: 85vw;
+        width: 85vw;
+    }
+}

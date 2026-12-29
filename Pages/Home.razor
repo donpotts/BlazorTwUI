@@ -1252,7 +1252,9 @@
 
                             <!-- 2. Interactive Kanban Board -->
                             <div class="space-y-3">
-                                <TwKanbanBoard Title="Enterprise Sprint Workflow" />
+                                <TwKanbanBoard Title="Enterprise Sprint Workflow"
+                                               Columns="_kanbanShowcaseColumns"
+                                               ShowNewButton="false" />
                             </div>
 
                             <!-- 3. Sparklines & Context Menu Matrix -->
@@ -5461,6 +5463,7 @@
     private LayoutVariant _activeLayout = LayoutVariant.Sidebar;
     private string _activeTab = "components";
     private bool _showCompanyBirthdayBanner = true;
+    private List<TwKanbanBoard.KanbanColumn> _kanbanShowcaseColumns = new();
 
     private async Task ScrollToBirthdayCard()
     {
@@ -5965,6 +5968,25 @@
         _selectedDemoFile = _demoFileManagerItems.FirstOrDefault(x => x.Name == "Kubernetes-Config.json") ?? _demoFileManagerItems.FirstOrDefault();
         _selectedCloudWord = _demoWordCloudItems.FirstOrDefault();
         _selectedSankeyNode = _demoSankeyNodes.FirstOrDefault();
+    }
+
+    protected override async Task OnInitializedAsync()
+    {
+        try
+        {
+            var json = await JS.InvokeAsync<string>("fetchText", "data/kanban-showcase.json");
+            var options = new System.Text.Json.JsonSerializerOptions
+            {
+                PropertyNameCaseInsensitive = true
+            };
+            options.Converters.Add(new System.Text.Json.Serialization.JsonStringEnumConverter());
+            _kanbanShowcaseColumns =
+                System.Text.Json.JsonSerializer.Deserialize<List<TwKanbanBoard.KanbanColumn>>(json, options) ?? new();
+        }
+        catch (Exception ex)
+        {
+            Console.Error.WriteLine($"Kanban showcase data could not be loaded: {ex.Message}");
+        }
     }
 
     private void InitCommandPalette()
@@ -6521,7 +6543,7 @@
     private int _currentPage = 3;
     private int _progressValue = 68;
     private double _sliderValue = 65;
-    private int _ratingValue = 4;
+    private double _ratingValue = 4;
     private int _stepperCurrent = 2;
 
     private readonly List<TwStepper.StepItem> _stepperSteps = new()

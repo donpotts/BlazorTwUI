@@ -8,9 +8,10 @@
     }
 
     <div class="w-full @HeightClass bg-slate-200 dark:bg-slate-800 rounded-full overflow-hidden">
-        <div class="h-full rounded-full transition-all duration-300 ease-out @BarColorClass @(Animated ? "animate-pulse" : "")"
+        <div class="h-full rounded-full transition-all motion-reduce:transition-none duration-300 ease-out @BarColorClass @(Animated ? "animate-pulse motion-reduce:animate-none" : "")"
              style="width: @ClampedValue%"
              role="progressbar"
+             aria-label="@(string.IsNullOrWhiteSpace(Label) ? "Progress" : Label)"
              aria-valuenow="@ClampedValue"
              aria-valuemin="0"
              aria-valuemax="100"></div>
